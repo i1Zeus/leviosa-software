@@ -14,6 +14,7 @@ It was made for the Fantech Leviosa, whose touch mute button can be unreliable o
 - **You can see you're muted:** a red badge stays above other windows, with an optional beep
 - **Sound:** mic volume, lock it so games can't change it, pick input and output
 - **Test:** hear yourself, or record 5 seconds and play it back
+- **Tells you about updates:** a download button appears when a newer version is out
 - **Stays out of the way:** lives next to the clock and can start with Windows
 - Light, dark and system themes with seven accent colors
 
@@ -32,7 +33,7 @@ Prefer not to install? Download **Leviosa-Software-portable.exe** and run it.
 
 The default shortcut is **Ctrl + Alt + F12**. Change it under **Shortcut**.
 
-Settings are saved in `%APPDATA%\LeviosaSoftware`. The app makes no network requests of its own.
+Settings are saved in `%APPDATA%\LeviosaSoftware`. When you open the window, the app asks GitHub whether there is a newer version; it sends nothing about you beyond what any web request does, and you can turn this off under **Settings**. It makes no other network requests of its own.
 
 The app mutes the microphone in Windows. It cannot change the light on the microphone itself.
 

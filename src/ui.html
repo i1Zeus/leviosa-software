@@ -128,6 +128,9 @@
   .colors button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
   #error { display: flex; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
   #error:empty { display: none; }
+  #banner { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 8px 8px 14px; border-radius: 6px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  #banner span { flex: 1; }
+  #banner[hidden] { display: none; }
 </style>
 <body>
 <svg style="display:none">
@@ -183,6 +186,7 @@
 
     <main>
       <div id="error" role="alert"></div>
+      <div id="banner" role="status" hidden><span></span><button class="button accent" id="get">Download</button></div>
 
       <div class="page on" id="home">
         <div class="card hero">
@@ -262,7 +266,9 @@
         <div class="card">
           <label class="row"><svg class="i"><use href="#power"/></svg><div class="t">Start with Windows<small>Waits quietly next to the clock</small></div><input type="checkbox" class="switch" id="autostart"></label>
           <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Close keeps it running<small>The shortcut keeps working</small></div><input type="checkbox" class="switch" id="keepInTray"></label>
-          <div class="row"><svg class="i"><use href="#gear"/></svg><div class="t">Leviosa Software 1.1<small>The mic's own light is run by the mic, so mute is shown on screen instead.</small></div><button class="button" id="quit">Quit</button></div>
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Check for updates automatically<small>Asks GitHub when you open this window</small></div><input type="checkbox" class="switch" id="checkUpdates"></label>
+          <div class="row"><svg class="i"><use href="#play"/></svg><div class="t">Updates<small id="updateNote">Not checked yet</small></div><button class="button" id="checkNow">Check now</button></div>
+          <div class="row"><svg class="i"><use href="#gear"/></svg><div class="t">Leviosa Software <span id="version"></span><small>The mic's own light is run by the mic, so mute is shown on screen instead.</small></div><button class="button" id="quit">Quit</button></div>
         </div>
       </div>
     </main>
@@ -296,6 +302,8 @@
   $('close').onclick = () => send('close');
   $('min').onclick = () => send('minimize');
   $('quit').onclick = () => send('quit');
+  $('get').onclick = () => send('openRelease');
+  $('checkNow').onclick = () => checkUpdates();
   $('orb').onclick = $('qMute').onclick = $('tMute').onclick = () => send('toggle');
   $('record').onclick = () => { $('record').blur(); send('record'); };
   $('test').onclick = $('qTest').onclick = () => { if (state?.test === 'idle') send('test'); };
@@ -304,7 +312,7 @@
   $('qBeep').onclick = () => send('sound', !state?.settings.sound);
   $('qLock').onclick = () => send('lockVolume', !state?.settings.lock_volume);
   $('tTheme').onclick = () => send('theme', document.documentElement.classList.contains('dark') ? 'light' : 'dark');
-  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray'])
+  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray', 'checkUpdates'])
     $(id).onchange = e => send(id, e.target.checked);
   for (const id of ['input', 'output']) $(id).onchange = e => { e.target.blur(); send(id, e.target.value); };
   for (const id of ['mode', 'badgePosition', 'theme', 'accent'])
@@ -346,7 +354,7 @@
     range('monitorVolume', set.monitor_volume);
     if (s.devices) { devices($('input'), s.devices.inputs); devices($('output'), s.devices.outputs); }
     for (const [id, v] of [['badge', set.badge], ['sound', set.sound], ['muteAll', set.mute_all], ['monitor', s.monitor],
-      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray]])
+      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray], ['checkUpdates', set.check_updates]])
       $(id).checked = v;
     for (const [id, v] of [['qMute', s.muted === true], ['qListen', s.monitor], ['qTest', s.test !== 'idle'],
       ['qBadge', set.badge], ['qBeep', set.sound], ['qLock', set.lock_volume], ['tMute', s.muted === true], ['tListen', s.monitor]])
@@ -362,6 +370,30 @@
     $('test').disabled = s.test !== 'idle';
     $('test').textContent = { idle: 'Start test', recording: 'Speak now…', playing: 'Playing back…' }[s.test];
     $('error').textContent = s.error;
+    $('version').textContent = s.version;
+    // Once each time the window is opened.
+    if (!autoChecked) {
+      autoChecked = true;
+      if (set.check_updates) checkUpdates();
+    }
+  }
+
+  let autoChecked = false;
+  async function checkUpdates() {
+    $('checkNow').disabled = true;
+    $('updateNote').textContent = 'Checking…';
+    try {
+      const reply = await fetch('https://api.github.com/repos/i1Zeus/leviosa-software/releases/latest', { cache: 'no-store' });
+      if (!reply.ok) throw new Error(reply.status);
+      const latest = String((await reply.json()).tag_name).replace(/^v/, '');
+      const newer = latest.localeCompare(state.version, undefined, { numeric: true }) > 0;
+      $('updateNote').textContent = newer ? `Version ${latest} is available` : 'You have the latest version';
+      $('banner').firstElementChild.textContent = `Leviosa Software ${latest} is available.`;
+      $('banner').hidden = !newer;
+    } catch {
+      $('updateNote').textContent = 'Could not check. Are you online?';
+    }
+    $('checkNow').disabled = false;
   }
 
   // Level bar: jumps up at once, falls back smoothly. Scale is -60 dB to 0 dB.

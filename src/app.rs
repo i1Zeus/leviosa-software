@@ -258,6 +258,12 @@ impl App {
             }
             "close" => self.close_window(),
             "quit" => self.quit = true,
+            // The address is fixed here so the page cannot open anything else.
+            "openRelease" => {
+                let page = "https://github.com/i1Zeus/leviosa-software/releases/latest";
+                let _ = std::process::Command::new("explorer").arg(page).spawn();
+            }
+            "checkUpdates" => self.option(|s| s.check_updates = flag),
             "toggle" => {
                 if !self.hold_mode() {
                     self.toggle();
@@ -391,6 +397,7 @@ impl App {
             "monitor": self.control.monitor.load(Relaxed),
             "test": test,
             "autostart": self.autostart,
+            "version": env!("CARGO_PKG_VERSION"),
             "error": self.error,
         })
     }

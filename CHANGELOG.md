@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Checks GitHub for a newer version and shows a download button (can be turned off under Settings)
+
 ## 1.1.1
 
 - Release files are now built and attested by GitHub Actions

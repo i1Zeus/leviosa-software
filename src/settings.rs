@@ -22,6 +22,7 @@ pub struct Settings {
     /// "system", "light" or "dark"
     pub theme: String,
     pub accent: String,
+    pub check_updates: bool,
 }
 
 impl Default for Settings {
@@ -40,6 +41,7 @@ impl Default for Settings {
             monitor_volume: 100.0,
             theme: "system".into(),
             accent: "orange".into(),
+            check_updates: true,
         }
     }
 }
