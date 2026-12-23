@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2
+
+- Settings offers to install an update once one is found
+- Checking for updates no longer fails when GitHub's hourly request limit is used up
+
 ## 1.5.1
 
 - Rounded minimise and close buttons

@@ -415,7 +415,8 @@
   $('min').onclick = () => send('minimize');
   $('quit').onclick = () => send('quit');
   $('get').onclick = () => send(state?.update.canInstall ? 'installUpdate' : 'openRelease');
-  $('checkNow').onclick = () => send('checkNow');
+  // Once a newer version is known, the same button installs it (or downloads it, for a portable copy).
+  $('checkNow').onclick = () => send(!state?.update.version ? 'checkNow' : state.update.canInstall ? 'installUpdate' : 'openRelease');
   $('orb').onclick = $('qMute').onclick = $('tMute').onclick = $('miniMute').onclick = () => send('toggle');
   $('tCompact').onclick = () => send('compact', true);
   $('miniExpand').onclick = () => send('compact', false);
@@ -634,6 +635,8 @@
     $('banner').hidden = !newer;
     $('get').textContent = t(canInstall ? 'Install update' : 'Download');
     $('get').disabled = found === 'installing';
+    $('checkNow').textContent = t(!newer ? 'Check now' : canInstall ? 'Install update' : 'Download');
+    $('checkNow').classList.toggle('accent', newer);
     $('checkNow').disabled = found === 'checking' || found === 'installing';
   }
 

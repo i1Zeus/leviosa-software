@@ -28,8 +28,8 @@ impl Drop for Handle {
     }
 }
 
-/// An HTTPS GET. Redirects are followed, and never to plain HTTP.
-fn get(host: &str, path: &str) -> Option<Vec<u8>> {
+/// An HTTPS request, up to the answer's status code. The other handles must outlive the last.
+fn open(host: &str, path: &str, follow: bool) -> Option<([Handle; 3], u32)> {
     unsafe {
         let session = Handle::new(WinHttpOpen(w!("LeviosaSoftware"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, None, None, 0))?;
         WinHttpSetTimeouts(session.0, 15_000, 15_000, 30_000, 30_000).ok()?;
@@ -37,6 +37,10 @@ fn get(host: &str, path: &str) -> Option<Vec<u8>> {
         let request = Handle::new(WinHttpOpenRequest(
             connection.0, w!("GET"), &HSTRING::from(path), PCWSTR::null(), PCWSTR::null(), std::ptr::null(), WINHTTP_FLAG_SECURE,
         ))?;
+        if !follow {
+            let never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER.to_le_bytes();
+            WinHttpSetOption(Some(request.0), WINHTTP_OPTION_REDIRECT_POLICY, Some(&never)).ok()?;
+        }
         WinHttpSendRequest(request.0, None, None, 0, 0, 0).ok()?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).ok()?;
         let (mut status, mut length) = (0u32, size_of::<u32>() as u32);
@@ -45,9 +49,17 @@ fn get(host: &str, path: &str) -> Option<Vec<u8>> {
             Some((&raw mut status).cast()), &mut length, std::ptr::null_mut(),
         )
         .ok()?;
-        if status != 200 {
-            return None;
-        }
+        Some(([request, connection, session], status))
+    }
+}
+
+/// An HTTPS GET. Redirects are followed, and never to plain HTTP.
+fn get(host: &str, path: &str) -> Option<Vec<u8>> {
+    let ([request, _connection, _session], status) = open(host, path, true)?;
+    if status != 200 {
+        return None;
+    }
+    unsafe {
         let (mut body, mut chunk) = (Vec::new(), vec![0u8; 64 * 1024]);
         loop {
             let mut got = 0u32;
@@ -88,11 +100,29 @@ fn compare(tag: &str, current: &str) -> Check {
     }
 }
 
+/// The newest release's tag, read from where the "latest release" page redirects to.
+/// GitHub's API would say it too, but allows only 60 anonymous requests an hour for each
+/// internet address, which many people can share.
+fn latest_tag() -> Option<String> {
+    let ([request, _connection, _session], status) = open("github.com", &format!("/{REPOSITORY}/releases/latest"), false)?;
+    if status != 302 {
+        return None;
+    }
+    let mut address = [0u16; 512];
+    let mut length = size_of_val(&address) as u32;
+    unsafe {
+        WinHttpQueryHeaders(
+            request.0, WINHTTP_QUERY_LOCATION, PCWSTR::null(),
+            Some(address.as_mut_ptr().cast()), &mut length, std::ptr::null_mut(),
+        )
+    }
+    .ok()?;
+    let address = String::from_utf16(address.get(..length as usize / 2)?).ok()?;
+    address.rsplit_once("/releases/tag/").map(|(_, tag)| tag.to_owned())
+}
+
 pub fn check() -> Check {
-    let tag = get("api.github.com", &format!("/repos/{REPOSITORY}/releases/latest"))
-        .and_then(|body| serde_json::from_slice::<serde_json::Value>(&body).ok())
-        .and_then(|release| release["tag_name"].as_str().map(str::to_owned));
-    tag.map_or(Check::Failed, |tag| compare(&tag, env!("CARGO_PKG_VERSION")))
+    latest_tag().map_or(Check::Failed, |tag| compare(&tag, env!("CARGO_PKG_VERSION")))
 }
 
 /// The checksum listed for a file in a SHA256SUMS file.
@@ -147,6 +177,14 @@ mod tests {
         for bad in ["", "v2", "1.2.3.4", "1.2.x", "1.2.+3", "../../evil", "1.2.3-rc1"] {
             assert!(matches!(compare(bad, "1.0.0"), Check::Failed), "{bad}");
         }
+    }
+
+    #[test]
+    #[ignore = "asks github.com"]
+    fn the_latest_release_is_found() {
+        let tag = latest_tag().expect("no answer");
+        assert!(parse(&tag).is_some(), "{tag}");
+        println!("latest release: {tag}");
     }
 
     #[test]
