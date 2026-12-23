@@ -1,11 +1,16 @@
 //! Leviosa Software: everything for one microphone.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod app;
+mod apps;
 mod audio;
+mod fonts;
+mod keys;
+mod lang;
 mod look;
 mod overlay;
 mod settings;
 mod shortcut;
+mod sound;
 mod stream;
 mod uninstall;
 
@@ -20,12 +25,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         uninstall::run();
         return Ok(());
     }
+    // For Stream Deck buttons and scripts.
+    let command = std::env::args().find_map(|a| match a.as_str() {
+        "--toggle" => Some(app::TOGGLE),
+        "--mute" => Some(app::MUTE),
+        "--unmute" => Some(app::UNMUTE),
+        _ => None,
+    });
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
     let _instance = unsafe { CreateMutexW(None, false, w!("LeviosaSoftwareSingleInstance")) }?;
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        overlay::ask_running_copy_to_show();
+        match command {
+            Some(command) => overlay::send_to_running_copy(command),
+            None => overlay::ask_running_copy_to_show(),
+        }
         return Ok(());
     }
     // `--tray` starts without a window (used at Windows start-up).
-    app::run(std::env::args().any(|a| a == "--tray"))
+    app::run(command.is_some() || std::env::args().any(|a| a == "--tray"), command)
 }

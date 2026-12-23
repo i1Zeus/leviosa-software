@@ -1,4 +1,4 @@
-//! Any key combination as a global shortcut, recorded from the keyboard.
+//! Any key or mouse button combination, recorded from the keyboard and mouse.
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 
@@ -19,6 +19,15 @@ impl Default for Shortcut {
 }
 
 impl Shortcut {
+    /// Mouse buttons cannot be registered with Windows, so they are watched instead.
+    pub fn is_mouse(&self) -> bool {
+        matches!(self.key.as_str(), "MouseMiddle" | "Mouse4" | "Mouse5")
+    }
+
+    fn valid(&self) -> bool {
+        self.is_mouse() || self.hotkey().is_some()
+    }
+
     pub fn hotkey(&self) -> Option<HotKey> {
         let code: Code = self.key.parse().ok()?;
         let mut mods = Modifiers::empty();
@@ -31,7 +40,7 @@ impl Shortcut {
 
     /// True while every key of the combination is physically down.
     pub fn held(&self) -> bool {
-        let key = (0x08..=0xDE).find(|&vk| key_name(vk).as_deref() == Some(self.key.as_str()));
+        let key = (0x04..=0xDE).find(|&vk| key_name(vk).as_deref() == Some(self.key.as_str()));
         key.is_some_and(down)
             && (!self.ctrl || down(0x11))
             && (!self.alt || down(0x12))
@@ -47,7 +56,12 @@ impl Shortcut {
             .map(|(_, name)| (*name).to_string())
             .collect();
         let key = self.key.strip_prefix("Key").or_else(|| self.key.strip_prefix("Digit")).unwrap_or(&self.key);
-        parts.push(key.to_string());
+        parts.push(match key {
+            "MouseMiddle" => "Middle button".to_string(),
+            "Mouse4" => "Mouse 4".to_string(),
+            "Mouse5" => "Mouse 5".to_string(),
+            _ => key.to_string(),
+        });
         parts
     }
 
@@ -60,7 +74,7 @@ impl Shortcut {
         let on: Vec<bool> = mods.chars().map(|c| c == '1').collect();
         let [ctrl, alt, shift, win] = on.try_into().ok()?;
         let s = Self { ctrl, alt, shift, win, key: key.to_string() };
-        s.hotkey().map(|_| s)
+        s.valid().then_some(s)
     }
 }
 
@@ -70,6 +84,9 @@ fn down(vk: i32) -> bool {
 
 fn key_name(vk: i32) -> Option<String> {
     let fixed = match vk {
+        0x04 => "MouseMiddle",
+        0x05 => "Mouse4",
+        0x06 => "Mouse5",
         0x08 => "Backspace",
         0x09 => "Tab",
         0x0D => "Enter",
@@ -127,7 +144,7 @@ pub fn record() -> Recorded {
     if down(0x1B) {
         return Recorded::Cancelled;
     }
-    match (0x08..=0xDE).filter(|&vk| down(vk)).find_map(key_name) {
+    match (0x04..=0xDE).filter(|&vk| down(vk)).find_map(key_name) {
         Some(key) => Recorded::Done(Shortcut {
             ctrl: down(0x11),
             alt: down(0x12),
@@ -145,10 +162,10 @@ mod tests {
 
     #[test]
     fn every_recordable_key_is_a_valid_shortcut() {
-        for vk in 0x08..=0xDE {
+        for vk in 0x04..=0xDE {
             if let Some(key) = key_name(vk) {
                 let s = Shortcut { key: key.clone(), ..Shortcut::default() };
-                assert!(s.hotkey().is_some(), "{key} is not accepted");
+                assert!(s.valid(), "{key} is not accepted");
                 assert_eq!(Shortcut::parse(&s.text()), Some(s));
             }
         }

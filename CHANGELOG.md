@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0
+
+- Extra shortcuts for mute, unmute, push to talk and volume; middle and side mouse buttons work
+- Push-to-talk release delay
+- `--toggle`, `--mute` and `--unmute` for Stream Deck and scripts
+- Per-app profiles: a different mode while a chosen program is running
+- Your own mute and unmute sounds, with their own volume
+- Arabic, with a right-to-left layout
+- Rubik font for English and Cairo for Arabic
+- The muted badge is now a struck-through microphone; choose its look, shape, color and pulse
+
 ## 1.3.0
 
 - Mica, Mica Alt, Acrylic or solid window

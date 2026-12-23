@@ -3,9 +3,11 @@
 <meta charset="utf-8">
 <title>Leviosa Software</title>
 <style>
+  /*FONTS*/
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body { height: 100%; overflow: hidden; background: transparent; }
   :root {
+    --font: 'App Arabic', 'App Latin', "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     --text: #1b1b1b; --dim: #6e6b6a; --mica: rgba(243,240,241,.62); --pane: rgba(255,255,255,.9);
     --card: #fff; --line: rgba(0,0,0,.075); --hover: rgba(0,0,0,.045); --field: #fbfbfb; --chip: #fff;
     --accent: #c2410c; --on-accent: #fff; --live: #0f9d46; --muted: #d13438;
@@ -33,7 +35,7 @@
   select option { background: #fff; }
 
   body { display: flex; flex-direction: column; color: var(--text); background: var(--mica);
-         font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+         font: 13px/1.4 var(--font); }
   button, input, select { font: inherit; color: inherit; }
   button { border: 0; background: none; cursor: pointer; }
   svg.i { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -114,13 +116,13 @@
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chips button { height: 28px; padding: 0 13px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); }
   .chips button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
-  kbd { display: inline-block; min-width: 30px; text-align: center; margin-left: 5px; padding: 3px 10px; border-radius: 5px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--field); font: 600 12px "Segoe UI", sans-serif; }
+  kbd { display: inline-block; min-width: 30px; text-align: center; margin-left: 5px; padding: 3px 10px; border-radius: 5px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--field); font: 600 12px var(--font); }
 
   .hero { display: flex; align-items: center; gap: 20px; padding: 20px; }
   #orb { width: 92px; height: 92px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--state); box-shadow: 0 0 0 7px color-mix(in srgb, var(--state) 18%, transparent); }
   #orb:active { transform: scale(.96); }
   #orb svg.i { width: 40px; height: 40px; }
-  #status { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  #status { font: 600 26px var(--font); }
   #name { color: var(--dim); }
   .meter { height: 6px; margin-top: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
   #level { height: 100%; width: 0; background: var(--state); }
@@ -147,6 +149,29 @@
   #miniLevel { height: 100%; width: 0; background: var(--state); }
   #mini .tool { align-self: flex-start; margin-top: 8px; }
   body.compact #mini { display: flex; }
+
+  .colors.inline { margin-top: 0; align-items: center; flex-wrap: wrap; }
+  #customColor { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--field); cursor: pointer; }
+  .keys { display: flex; flex-wrap: wrap; justify-content: flex-end; direction: ltr; }
+  .unset { color: var(--dim); }
+  .row .tool[hidden] { display: none; }
+  .row select.short { width: 170px; }
+  .row input[type=range].short { width: 200px; }
+  .actions { display: flex; gap: 6px; align-items: center; }
+  code { font: 12px Consolas, monospace; padding: 1px 6px; border-radius: 4px; background: var(--hover); user-select: all; }
+
+  /* right to left */
+  [dir=rtl] .brand { padding-left: 0; padding-right: 14px; }
+  [dir=rtl] .item { text-align: right; }
+  [dir=rtl] .pane { border-radius: 0 8px 0 0; border-right: 1px solid var(--line); border-left: 0; }
+  [dir=rtl] .bar { padding: 0 10px 0 8px; }
+  [dir=rtl] .row { padding: 10px 14px 10px 16px; }
+  [dir=rtl] .row:has(.switch:checked)::before { left: auto; right: 0; }
+  [dir=rtl] .switch::after { left: auto; right: 3px; }
+  [dir=rtl] .switch:checked::after { transform: translateX(-20px); }
+  [dir=rtl] input[type=range] { background: linear-gradient(270deg, var(--accent) var(--fill, 50%), var(--line) var(--fill, 50%)); }
+  [dir=rtl] #mini { padding: 0 14px 0 8px; }
+  [dir=rtl] #level, [dir=rtl] #miniLevel { margin-left: auto; }
   body.compact header, body.compact .shell { display: none; }
   .colors button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
   #error { display: flex; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
@@ -195,13 +220,14 @@
       <button class="tile" id="qListen" style="--c:#0f9d46"><svg class="i"><use href="#ear"/></svg>Listen</button>
       <button class="tile" id="qTest" style="--c:#2b7fd9"><svg class="i"><use href="#play"/></svg>Test</button>
       <button class="tile" id="qBadge" style="--c:#8e4ec6"><svg class="i"><use href="#screen"/></svg>Badge</button>
-      <button class="tile" id="qBeep" style="--c:#0c9488"><svg class="i"><use href="#bell"/></svg>Beep</button>
+      <button class="tile" id="qBeep" style="--c:#0c9488"><svg class="i"><use href="#bell"/></svg>Sounds</button>
       <button class="tile" id="qLock" style="--c:#d97706"><svg class="i"><use href="#lock"/></svg>Lock</button>
     </div>
     <hr>
     <button class="item" data-page="shortcut"><svg class="i"><use href="#keys"/></svg>Shortcut</button>
     <button class="item" data-page="muted"><svg class="i"><use href="#bell"/></svg>When muted</button>
     <button class="item" data-page="listen"><svg class="i"><use href="#ear"/></svg>Listen and test</button>
+    <button class="item" data-page="apps"><svg class="i"><use href="#screen"/></svg>Apps</button>
     <div class="spacer"></div>
     <button class="item" data-page="settings"><svg class="i"><use href="#gear"/></svg>Settings</button>
   </nav>
@@ -240,19 +266,47 @@
       <div class="page" id="shortcut">
         <h2>Shortcut</h2>
         <div class="card">
-          <div class="row"><svg class="i"><use href="#keys"/></svg><div class="t">Keys<small>Any key or combination</small></div><div id="keysShown"></div><button class="button" id="record">Change</button></div>
+          <div class="row"><svg class="i"><use href="#keys"/></svg><div class="t">Keys<small>Any key, combination, or middle and side mouse button</small></div><div id="keysShown" class="keys"></div><button class="button" id="record">Change</button></div>
           <div class="row"><svg class="i"><use href="#mic"/></svg><div class="t">How it works<small id="modeHint"></small></div>
             <div class="chips" id="mode">
               <button data-v="toggle">Toggle</button><button data-v="talk">Push to talk</button><button data-v="mute">Hold to mute</button>
             </div>
           </div>
         </div>
+        <h2>More shortcuts</h2>
+        <div class="card">
+          <div class="row extra" data-key="mute"><div class="t">Mute<small>Always mutes</small></div><div class="keys"></div><button class="button set">Set</button><button class="tool clear" title="Remove" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+          <div class="row extra" data-key="unmute"><div class="t">Unmute<small>Always unmutes</small></div><div class="keys"></div><button class="button set">Set</button><button class="tool clear" title="Remove" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+          <div class="row extra" data-key="talk"><div class="t">Push to talk<small>Live only while held</small></div><div class="keys"></div><button class="button set">Set</button><button class="tool clear" title="Remove" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+          <div class="row extra" data-key="volumeUp"><div class="t">Volume up<small>Mic volume, 5% a press</small></div><div class="keys"></div><button class="button set">Set</button><button class="tool clear" title="Remove" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+          <div class="row extra" data-key="volumeDown"><div class="t">Volume down<small>Mic volume, 5% a press</small></div><div class="keys"></div><button class="button set">Set</button><button class="tool clear" title="Remove" aria-label="Remove"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+          <div class="row"><div class="t">Release delay<small id="delayText"></small></div><input type="range" class="short" id="releaseDelay" min="0" max="1000" step="50" aria-label="Release delay"></div>
+        </div>
+        <h2>Stream Deck and scripts</h2>
+        <div class="card">
+          <div class="row"><div class="t">Run the app with one of these<small><code dir="ltr">--toggle</code> <code dir="ltr">--mute</code> <code dir="ltr">--unmute</code></small></div></div>
+        </div>
       </div>
 
       <div class="page" id="muted">
         <h2>On screen</h2>
         <div class="card">
-          <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Red badge<small>Floats above everything while muted</small></div><input type="checkbox" class="switch" id="badge"></label>
+          <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Mute badge<small>Floats above everything while muted</small></div><input type="checkbox" class="switch" id="badge"></label>
+          <div class="row"><svg class="i"><use href="#mic"/></svg><div class="t">Look</div>
+            <div class="chips" id="badgeStyle"><button data-v="icon">Icon only</button><button data-v="both">Icon and text</button><button data-v="text">Text only</button></div>
+          </div>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/></svg><div class="t">Shape</div>
+            <div class="chips" id="badgeShape"><button data-v="circle">Round</button><button data-v="rounded">Rounded</button><button data-v="square">Square</button></div>
+          </div>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/></svg><div class="t">Color</div>
+            <div class="colors inline" id="badgeColor">
+              <button data-v="#e03131" style="--c:#e03131" aria-label="Red"></button><button data-v="#e8590c" style="--c:#e8590c" aria-label="Orange"></button>
+              <button data-v="#8e4ec6" style="--c:#8e4ec6" aria-label="Purple"></button><button data-v="#1c7ed6" style="--c:#1c7ed6" aria-label="Blue"></button>
+              <button data-v="#1f1f24" style="--c:#1f1f24" aria-label="Black"></button><button data-v="#f5f5f5" style="--c:#f5f5f5" aria-label="White"></button>
+              <input type="color" id="customColor" title="Any color" aria-label="Any color">
+            </div>
+          </div>
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Pulse<small>The badge fades in and out</small></div><input type="checkbox" class="switch" id="badgePulse"></label>
           <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><div class="t">Badge position</div>
             <div class="chips" id="badgePosition">
               <button data-v="top-left">Top left</button><button data-v="top">Top</button><button data-v="top-right">Top right</button><button data-v="bottom">Bottom</button><button data-v="custom">Custom</button>
@@ -268,7 +322,10 @@
         </div>
         <h2>Sound and devices</h2>
         <div class="card">
-          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Beep<small>Low for muted, high for live</small></div><input type="checkbox" class="switch" id="sound"></label>
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Sounds<small>Plays when you mute or unmute</small></div><input type="checkbox" class="switch" id="sound"></label>
+          <div class="row"><svg class="i"><use href="#vol"/></svg><div class="t">Sound volume</div><input type="range" id="soundVolume" min="0" max="100" aria-label="Sound volume"></div>
+          <div class="row sound" data-sound="mute"><svg class="i"><use href="#bell"/></svg><div class="t">Mute sound<small dir="auto"></small></div><div class="actions"><button class="button play">Play</button><button class="button choose">Choose file</button><button class="button reset">Reset</button></div></div>
+          <div class="row sound" data-sound="unmute"><svg class="i"><use href="#bell"/></svg><div class="t">Unmute sound<small dir="auto"></small></div><div class="actions"><button class="button play">Play</button><button class="button choose">Choose file</button><button class="button reset">Reset</button></div></div>
           <label class="row"><svg class="i"><use href="#mic"/></svg><div class="t">Mute every microphone<small>Including the webcam's</small></div><input type="checkbox" class="switch" id="muteAll"></label>
           <label class="row"><svg class="i"><use href="#lock"/></svg><div class="t">Start muted<small>Muted each time the app starts</small></div><input type="checkbox" class="switch" id="startMuted"></label>
         </div>
@@ -280,6 +337,14 @@
           <label class="row"><svg class="i"><use href="#ear"/></svg><div class="t">Hear yourself<small>Use headphones, or it will howl</small></div><input type="checkbox" class="switch" id="monitor"></label>
           <div class="row"><svg class="i"><use href="#vol"/></svg><div class="t">Loudness of your own voice</div><input type="range" id="monitorVolume" min="0" max="100" aria-label="Loudness of your own voice"></div>
           <div class="row"><svg class="i"><use href="#play"/></svg><div class="t">Mic test<small>Records 5 seconds, then plays it back</small></div><button class="button accent" id="test">Start test</button></div>
+        </div>
+      </div>
+
+      <div class="page" id="apps">
+        <h2>Per-app profiles</h2>
+        <div class="card">
+          <div class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Add a running app<small>Its mode applies while it is running</small></div><select id="appList" class="short" aria-label="Running apps"></select><button class="button accent" id="addProfile">Add</button></div>
+          <div id="profiles"></div>
         </div>
       </div>
 
@@ -305,6 +370,8 @@
         </div>
         <h2>App</h2>
         <div class="card">
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><div class="t">Language</div>
+            <div class="chips" id="language"><button data-v="system">System</button><button data-v="en">English</button><button data-v="ar" lang="ar">العربية</button></div></div>
           <label class="row"><svg class="i"><use href="#power"/></svg><div class="t">Start with Windows<small>Waits quietly next to the clock</small></div><input type="checkbox" class="switch" id="autostart"></label>
           <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Close keeps it running<small>The shortcut keeps working</small></div><input type="checkbox" class="switch" id="keepInTray"></label>
           <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Check for updates automatically<small>Asks GitHub when you open this window</small></div><input type="checkbox" class="switch" id="checkUpdates"></label>
@@ -321,7 +388,7 @@
 <script>
   const $ = id => document.getElementById(id);
   const send = (cmd, value) => window.ipc.postMessage(JSON.stringify({ cmd, value }));
-  const fill = r => r.style.setProperty('--fill', r.value + '%');
+  const fill = r => r.style.setProperty('--fill', (r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0)) * 100 + '%');
   const dark = matchMedia('(prefers-color-scheme: dark)');
   let dragging = null, shown = 0, state = null;
 
@@ -337,7 +404,8 @@
     $('crumb').textContent = document.querySelector(`.item[data-page=${page}]`).textContent.trim();
     document.querySelector('main').scrollTop = 0;
   }
-  for (const b of document.querySelectorAll('.item')) b.onclick = () => open(b.dataset.page);
+  // A message belongs to the page it appeared on.
+  for (const b of document.querySelectorAll('.item')) b.onclick = () => { open(b.dataset.page); send('dismiss'); };
 
   $('title').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('button')) send('drag'); });
   $('close').onclick = () => send('close');
@@ -352,23 +420,34 @@
   $('mini').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('button')) send('drag'); });
   $('moveBadge').onclick = () => send('moveBadge', !state?.movingBadge);
   $('badgeMonitor').onchange = e => { e.target.blur(); send('badgeMonitor', e.target.value); };
-  $('record').onclick = () => { $('record').blur(); send('record'); };
+  $('record').onclick = () => { $('record').blur(); send('record', 'main'); };
   $('test').onclick = $('qTest').onclick = () => { if (state?.test === 'idle') send('test'); };
   $('qListen').onclick = $('tListen').onclick = () => send('monitor', !state?.monitor);
   $('qBadge').onclick = () => send('badge', !state?.settings.badge);
   $('qBeep').onclick = () => send('sound', !state?.settings.sound);
   $('qLock').onclick = () => send('lockVolume', !state?.settings.lock_volume);
   $('tTheme').onclick = () => send('theme', document.documentElement.classList.contains('dark') ? 'light' : 'dark');
-  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray', 'checkUpdates', 'popup'])
+  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray', 'checkUpdates', 'popup', 'badgePulse'])
     $(id).onchange = e => send(id, e.target.checked);
   for (const id of ['input', 'output']) $(id).onchange = e => { e.target.blur(); send(id, e.target.value); };
-  for (const id of ['mode', 'badgePosition', 'theme', 'accent', 'badgeSize', 'material'])
+  for (const id of ['mode', 'badgePosition', 'theme', 'accent', 'badgeSize', 'badgeStyle', 'badgeShape', 'badgeColor', 'material', 'language'])
     $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (b) send(id, b.dataset.v); };
-  for (const id of ['volume', 'monitorVolume', 'badgeOpacity']) {
+  for (const id of ['volume', 'monitorVolume', 'badgeOpacity', 'soundVolume', 'releaseDelay']) {
     const r = $(id);
     r.addEventListener('pointerdown', () => dragging = id);
-    r.oninput = () => { fill(r); if (id === 'volume') $('volumeText').textContent = r.value + '%'; send(id, +r.value); };
+    r.oninput = () => { fill(r); if (id === 'volume') $('volumeText').textContent = r.value + '%'; if (id === 'releaseDelay') $('delayText').textContent = r.value + ' ms'; send(id, +r.value); };
   }
+  for (const row of document.querySelectorAll('.extra')) {
+    row.querySelector('.set').onclick = e => { e.target.blur(); send('record', row.dataset.key); };
+    row.querySelector('.clear').onclick = () => send('clearKey', row.dataset.key);
+  }
+  for (const row of document.querySelectorAll('.sound')) {
+    row.querySelector('.play').onclick = () => send('testSound', row.dataset.sound);
+    row.querySelector('.choose').onclick = () => send('chooseSound', row.dataset.sound);
+    row.querySelector('.reset').onclick = () => send('resetSound', row.dataset.sound);
+  }
+  $('customColor').oninput = e => send('badgeColor', e.target.value);
+  $('addProfile').onclick = () => send('addProfile', $('appList').value);
   addEventListener('pointerup', () => dragging = null);
   addEventListener('contextmenu', e => e.preventDefault());
 
@@ -378,14 +457,101 @@
   }
   function range(id, value) {
     if (dragging === id) return;
-    $(id).value = value; fill($(id));
+    const r = $(id);
+    r.value = value;
+    r.style.setProperty('--fill', (r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0)) * 100 + '%');
     if (id === 'volume') $('volumeText').textContent = Math.round(value) + '%';
   }
+  const AR = {"Speakers or headphones":"السماعات","Display for the badge":"شاشة الشارة","Badge opacity":"شفافية الشارة","Running apps":"التطبيقات قيد التشغيل","Mica":"ميكا","Mica Alt":"ميكا البديلة","Acrylic":"أكريليك","Microphone":"الميكروفون","Quick actions":"إجراءات سريعة","Mute":"كتم","Listen":"استماع","Test":"اختبار","Mute badge":"شارة الكتم","Look":"الشكل","Icon only":"أيقونة فقط","Icon and text":"أيقونة ونص","Text only":"نص فقط","Shape":"القالب","Round":"دائري","Rounded":"حواف مستديرة","Square":"مربع","Color":"اللون","Black":"أسود","White":"أبيض","Any color":"أي لون","Pulse":"النبض","The badge fades in and out":"تظهر الشارة وتخفت تدريجياً","Badge":"الشارة","Sounds":"الأصوات","Lock":"قفل","Shortcut":"الاختصارات","When muted":"عند الكتم","Listen and test":"الاستماع والاختبار","Apps":"التطبيقات","Settings":"الإعدادات","Sound":"الصوت","Mic volume":"مستوى صوت الميكروفون","Output":"الإخراج","Lock mic volume":"قفل مستوى الصوت","Stops games and apps from changing it":"يمنع الألعاب والتطبيقات من تغييره","Keys":"المفاتيح","Any key, combination, or middle and side mouse button":"أي مفتاح أو تركيبة، أو زر الفأرة الأوسط أو الجانبي","Change":"تغيير","How it works":"طريقة العمل","Toggle":"تبديل","Push to talk":"اضغط للتحدث","Hold to mute":"اضغط للكتم","More shortcuts":"اختصارات إضافية","Always mutes":"يكتم دائماً","Unmute":"إلغاء الكتم","Always unmutes":"يلغي الكتم دائماً","Live only while held":"يعمل فقط أثناء الضغط","Volume up":"رفع الصوت","Volume down":"خفض الصوت","Mic volume, 5% a press":"صوت الميكروفون، 5% لكل ضغطة","Set":"تعيين","Not set":"غير معيّن","Remove":"إزالة","Release delay":"تأخير الإغلاق","Stream Deck and scripts":"Stream Deck والسكربتات","Run the app with one of these":"شغّل التطبيق بأحد هذه الأوامر","On screen":"على الشاشة","Floats above everything while muted":"تظهر فوق كل شيء أثناء الكتم","Badge position":"موضع الشارة","Top left":"أعلى اليسار","Top":"أعلى","Top right":"أعلى اليمين","Bottom":"أسفل","Custom":"مخصص","Put it anywhere":"ضعها في أي مكان","Move badge":"تحريك الشارة","Done":"تم","Drag the badge, then press Done":"اسحب الشارة ثم اضغط تم","Drag it to any spot on any display":"اسحبها إلى أي موضع على أي شاشة","Display":"الشاشة","Size":"الحجم","Small":"صغير","Medium":"متوسط","Large":"كبير","Opacity":"الشفافية","Popup on shortcut":"تنبيه عند الاختصار","A brief card saying muted or live":"بطاقة قصيرة تبيّن حالة الميكروفون","Sound and devices":"الصوت والأجهزة","Plays when you mute or unmute":"يعمل عند الكتم أو إلغائه","Sound volume":"مستوى صوت التنبيه","Mute sound":"صوت الكتم","Unmute sound":"صوت إلغاء الكتم","Play":"تشغيل","Choose file":"اختيار ملف","Reset":"استعادة","Built-in beep":"النغمة المدمجة","Mute every microphone":"كتم كل الميكروفونات","Including the webcam's":"بما فيها ميكروفون الكاميرا","Start muted":"البدء مكتوماً","Muted each time the app starts":"يُكتم عند كل تشغيل للتطبيق","Hear yourself":"اسمع نفسك","Use headphones, or it will howl":"استخدم سماعات الرأس لتجنب الصفير","Loudness of your own voice":"ارتفاع صوتك في السماعة","Mic test":"اختبار الميكروفون","Records 5 seconds, then plays it back":"يسجل 5 ثوانٍ ثم يعيدها","Start test":"ابدأ الاختبار","Speak now…":"تحدث الآن…","Playing back…":"جارٍ التشغيل…","Per-app profiles":"ملفات التطبيقات","Add a running app":"أضف تطبيقاً قيد التشغيل","Its mode applies while it is running":"يطبَّق وضعه ما دام يعمل","Add":"إضافة","No profiles yet":"لا توجد ملفات بعد","Active now":"مفعّل الآن","No apps to add":"لا توجد تطبيقات للإضافة","Theme and color":"المظهر واللون","Theme":"السمة","Light":"فاتح","Dark":"داكن","System":"النظام","Window material":"خامة النافذة","What shows behind the window":"ما يظهر خلف النافذة","This Windows version cannot show that one":"إصدار ويندوز هذا لا يدعمها","Solid":"معتم","Accent color":"لون التمييز","Selection, focus and buttons":"التحديد والأزرار","App":"التطبيق","Language":"اللغة","Start with Windows":"التشغيل مع ويندوز","Waits quietly next to the clock":"ينتظر بهدوء بجانب الساعة","Close keeps it running":"الإغلاق يبقيه يعمل","The shortcut keeps working":"يبقى الاختصار يعمل","Check for updates automatically":"التحقق من التحديثات تلقائياً","Asks GitHub when you open this window":"يسأل GitHub عند فتح هذه النافذة","Updates":"التحديثات","Not checked yet":"لم يتم التحقق بعد","Check now":"تحقق الآن","Checking…":"جارٍ التحقق…","You have the latest version":"لديك أحدث إصدار","Could not check. Are you online?":"تعذر التحقق. هل أنت متصل بالإنترنت؟","Download":"تنزيل","The mic's own light is run by the mic, so mute is shown on screen instead.":"ضوء الميكروفون يتحكم به الميكروفون نفسه، لذا تظهر حالة الكتم على الشاشة.","Quit":"إنهاء","Minimise":"تصغير","Close":"إغلاق","Full window":"النافذة الكاملة","Mute or unmute":"كتم أو إلغاء الكتم","Compact window":"نافذة مصغرة","Light or dark":"فاتح أو داكن","Windows accent color":"لون ويندوز","Orange":"برتقالي","Blue":"أزرق","Indigo":"نيلي","Purple":"بنفسجي","Pink":"وردي","Red":"أحمر","Gold":"ذهبي","No microphone":"لا يوجد ميكروفون","Muted":"مكتوم","Live":"يعمل","Plug in a microphone":"وصّل ميكروفوناً","Volume":"الصوت","Starting…":"جارٍ البدء…","Press your keys… (Esc cancels)":"اضغط المفاتيح… (Esc للإلغاء)","One press mutes, the next unmutes":"ضغطة تكتم والتالية تلغي الكتم","Muted until you hold the keys":"مكتوم حتى تضغط المفاتيح","Muted only while you hold the keys":"مكتوم فقط أثناء الضغط","toggles":"للتبديل","to talk":"للتحدث","mutes while held":"للكتم أثناء الضغط","None":"بدون","Those keys already do something else here.":"هذه المفاتيح مستخدمة لأمر آخر.","That file could not be used. Pick a WAV file under 5 MB.":"تعذر استخدام الملف. اختر ملف WAV أصغر من 5 ميجابايت."};
+  let arabic = false;
+  const t = s => arabic ? AR[s] ?? s : s;
+  // Every fixed label, with its English kept so the language can be switched back.
+  const labels = [];
+  {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walker.nextNode());) {
+      const english = n.nodeValue.trim();
+      if (english && AR[english] && !n.parentElement.closest('script, style')) labels.push([v => n.nodeValue = v, english]);
+    }
+    for (const e of document.querySelectorAll('[title], [aria-label]'))
+      for (const a of ['title', 'aria-label'])
+        if (AR[e.getAttribute(a)]) labels.push([v => e.setAttribute(a, v), e.getAttribute(a)]);
+  }
+  function translate(on) {
+    arabic = on;
+    document.documentElement.dir = on ? 'rtl' : 'ltr';
+    document.documentElement.lang = on ? 'ar' : 'en';
+    for (const [set, english] of labels) set(t(english));
+    const current = document.querySelector('.item.on');
+    $('crumb').textContent = current.textContent.trim();
+    if (checked) showUpdate();
+  }
+  const display = name => arabic ? name.replace(/^Display (\d+)/, 'الشاشة $1').replace(', main)', '، الرئيسية)') : name;
+  const ERRORS = {
+    'Could not switch device: ': 'تعذر تبديل الجهاز: ',
+    'Could not save settings: ': 'تعذر حفظ الإعدادات: ',
+    'Could not open the window: ': 'تعذر فتح النافذة: ',
+    'Windows did not accept the start-up change.': 'لم يقبل ويندوز تغيير بدء التشغيل.',
+  };
+  function translateError(message) {
+    if (!arabic) return message;
+    const taken = ' is already used by another program. Pick another shortcut.';
+    if (message.endsWith(taken)) return message.replace(taken, ' يستخدمه برنامج آخر. اختر اختصاراً مختلفاً.');
+    for (const [english, translated] of Object.entries(ERRORS))
+      if (message.startsWith(english)) return translated + message.slice(english.length);
+    return t(message);
+  }
   const caps = keys => keys.map(k => { const c = document.createElement('kbd'); c.textContent = k; return c; });
+
+  function profiles(s) {
+    const list = $('appList');
+    if (document.activeElement !== list) {
+      const free = s.apps.filter(a => !s.settings.profiles.some(p => p.exe.toLowerCase() === a.toLowerCase()));
+      const key = free.join('|') + arabic;
+      if (list.dataset.key !== key) {
+        list.dataset.key = key;
+        list.replaceChildren(...(free.length ? free.map(a => new Option(a, a)) : [new Option(t('No apps to add'), '')]));
+      }
+    }
+    // Rebuilt only when something changed, so an open list is not snatched away.
+    const key = JSON.stringify([s.settings.profiles, s.profile, arabic]);
+    if ($('profiles').dataset.key === key) return;
+    $('profiles').dataset.key = key;
+    const rows = s.settings.profiles.map(p => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const name = document.createElement('div');
+      name.className = 't';
+      name.textContent = p.exe;
+      name.dir = 'auto';
+      const note = document.createElement('small');
+      note.textContent = s.profile?.exe === p.exe ? t('Active now') : '';
+      name.append(note);
+      const mode = document.createElement('select');
+      mode.className = 'short';
+      for (const [v, label] of [['toggle', 'Toggle'], ['talk', 'Push to talk'], ['mute', 'Hold to mute']])
+        mode.append(new Option(t(label), v, v === p.mode, v === p.mode));
+      mode.onchange = () => { mode.blur(); send('profileMode', { exe: p.exe, mode: mode.value }); };
+      const remove = document.createElement('button');
+      remove.className = 'button';
+      remove.textContent = t('Remove');
+      remove.onclick = () => send('removeProfile', p.exe);
+      row.append(name, mode, remove);
+      return row;
+    });
+    if (!rows.length) {
+      const empty = document.createElement('div');
+      empty.className = 'row unset';
+      empty.textContent = t('No profiles yet');
+      rows.push(empty);
+    }
+    $('profiles').replaceChildren(...rows);
+  }
 
   function update(s) {
     state = s;
     const set = s.settings;
+    if (s.arabic !== arabic) translate(s.arabic);
     document.documentElement.dataset.theme = set.theme;
     document.documentElement.dataset.accent = set.accent;
     document.documentElement.dataset.material = s.material;
@@ -394,42 +560,61 @@
       document.documentElement.style.setProperty('--system-dark', s.accent.dark);
     }
     document.body.classList.toggle('compact', set.compact);
-    $('materialNote').textContent = s.material === set.material ? 'What shows behind the window' : 'This Windows version cannot show that one';
-    $('moveBadge').textContent = s.movingBadge ? 'Done' : 'Move badge';
-    $('moveHint').textContent = s.movingBadge ? 'Drag the red badge, then press Done' : 'Drag it to any spot on any display';
+    $('materialNote').textContent = t(s.material === set.material ? 'What shows behind the window' : 'This Windows version cannot show that one');
+    $('moveBadge').textContent = t(s.movingBadge ? 'Done' : 'Move badge');
+    $('moveHint').textContent = t(s.movingBadge ? 'Drag the badge, then press Done' : 'Drag it to any spot on any display');
     range('badgeOpacity', set.badge_opacity);
     if (document.activeElement !== $('badgeMonitor'))
-      $('badgeMonitor').replaceChildren(...s.displays.map((n, i) => new Option(n, i, i === set.badge_monitor, i === set.badge_monitor)));
+      $('badgeMonitor').replaceChildren(...s.displays.map((n, i) => new Option(display(n), i, i === set.badge_monitor, i === set.badge_monitor)));
     paintTheme();
     document.body.classList.toggle('muted', s.muted === true);
-    const status = !s.mic ? 'No microphone' : s.muted ? 'Muted' : 'Live';
+    const status = t(!s.mic ? 'No microphone' : s.muted ? 'Muted' : 'Live');
     $('status').textContent = status;
     $('miniStatus').textContent = status;
-    $('name').textContent = s.mic ? s.mic.name : 'Plug in a microphone';
+    $('name').textContent = s.mic ? s.mic.name : t('Plug in a microphone');
     $('omni').textContent = s.mic ? `${s.mic.name.replace(/^.*?\((.*)\)$/, '$1')} · ${status}` : status;
     $('fState').textContent = status;
-    $('fKeys').textContent = `${s.keys.join(' + ')} ${{ toggle: 'toggles', talk: 'to talk', mute: 'mutes while held' }[set.mode]}`;
-    $('fVolume').textContent = s.mic ? `Volume ${s.mic.volume}%` : '';
+    $('fKeys').textContent = `\u2068${s.keys.join(' + ')}\u2069 ${t({ toggle: 'toggles', talk: 'to talk', mute: 'mutes while held' }[s.mode])}${s.profile ? ' · ' + s.profile.exe : ''}`;
+    $('fVolume').textContent = s.mic ? `${t('Volume')} ${s.mic.volume}%` : '';
     if (s.mic) range('volume', s.mic.volume);
     range('monitorVolume', set.monitor_volume);
+    range('soundVolume', set.sound_volume);
+    range('releaseDelay', set.release_delay);
+    $('delayText').textContent = set.release_delay + ' ms';
+    for (const row of document.querySelectorAll('.extra')) {
+      const name = row.dataset.key, keys = s.extra[name];
+      const shown = row.querySelector('.keys');
+      if (s.recording === name) shown.replaceChildren(...caps([t('Press your keys… (Esc cancels)')]));
+      else if (keys) shown.replaceChildren(...caps(keys));
+      else { const none = document.createElement('span'); none.className = 'unset'; none.textContent = t('Not set'); shown.replaceChildren(none); }
+      row.querySelector('.set').textContent = t(keys ? 'Change' : 'Set');
+      row.querySelector('.clear').hidden = !keys;
+    }
+    for (const row of document.querySelectorAll('.sound')) {
+      const file = set[row.dataset.sound + '_sound'];
+      row.querySelector('small').textContent = file || t('Built-in beep');
+      row.querySelector('.reset').disabled = !file;
+    }
+    if (document.activeElement !== $('customColor')) $('customColor').value = set.badge_color;
+    profiles(s);
     if (s.devices) { devices($('input'), s.devices.inputs); devices($('output'), s.devices.outputs); }
     for (const [id, v] of [['badge', set.badge], ['sound', set.sound], ['muteAll', set.mute_all], ['monitor', s.monitor],
-      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray], ['checkUpdates', set.check_updates], ['popup', set.popup]])
+      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray], ['checkUpdates', set.check_updates], ['popup', set.popup], ['badgePulse', set.badge_pulse]])
       $(id).checked = v;
     for (const [id, v] of [['qMute', s.muted === true], ['qListen', s.monitor], ['qTest', s.test !== 'idle'],
       ['qBadge', set.badge], ['qBeep', set.sound], ['qLock', set.lock_volume], ['tMute', s.muted === true], ['tListen', s.monitor]])
       $(id).classList.toggle('on', v);
-    for (const [id, v] of [['mode', set.mode], ['badgePosition', set.badge_position], ['theme', set.theme], ['accent', set.accent], ['badgeSize', set.badge_size], ['material', set.material]])
+    for (const [id, v] of [['mode', set.mode], ['badgePosition', set.badge_position], ['theme', set.theme], ['accent', set.accent], ['badgeSize', set.badge_size], ['material', set.material], ['language', set.language], ['badgeStyle', set.badge_style], ['badgeShape', set.badge_shape], ['badgeColor', set.badge_color]])
       for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === v);
-    $('keysShown').replaceChildren(...caps(s.recording ? ['Press your keys… (Esc cancels)'] : s.keys));
-    $('modeHint').textContent = {
+    $('keysShown').replaceChildren(...caps(s.recording === 'main' ? [t('Press your keys… (Esc cancels)')] : s.keys));
+    $('modeHint').textContent = t({
       toggle: 'One press mutes, the next unmutes',
       talk: 'Muted until you hold the keys',
       mute: 'Muted only while you hold the keys',
-    }[set.mode];
+    }[set.mode]);
     $('test').disabled = s.test !== 'idle';
-    $('test').textContent = { idle: 'Start test', recording: 'Speak now…', playing: 'Playing back…' }[s.test];
-    $('error').textContent = s.error;
+    $('test').textContent = t({ idle: 'Start test', recording: 'Speak now…', playing: 'Playing back…' }[s.test]);
+    $('error').textContent = translateError(s.error);
     $('version').textContent = s.version;
     // Once each time the window is opened.
     if (!autoChecked) {
@@ -438,21 +623,27 @@
     }
   }
 
-  let autoChecked = false;
+  let autoChecked = false, checked = null;
+  function showUpdate() {
+    const { latest, newer } = checked;
+    $('updateNote').textContent = latest === null ? t('Could not check. Are you online?')
+      : !newer ? t('You have the latest version') : arabic ? `الإصدار ${latest} متاح` : `Version ${latest} is available`;
+    $('banner').firstElementChild.textContent = arabic ? `Leviosa Software ${latest} متاح.` : `Leviosa Software ${latest} is available.`;
+    $('banner').hidden = !newer;
+  }
   async function checkUpdates() {
     $('checkNow').disabled = true;
-    $('updateNote').textContent = 'Checking…';
+    $('updateNote').textContent = t('Checking…');
     try {
       const reply = await fetch('https://api.github.com/repos/i1Zeus/leviosa-software/releases/latest', { cache: 'no-store' });
       if (!reply.ok) throw new Error(reply.status);
       const latest = String((await reply.json()).tag_name).replace(/^v/, '');
       const newer = latest.localeCompare(state.version, undefined, { numeric: true }) > 0;
-      $('updateNote').textContent = newer ? `Version ${latest} is available` : 'You have the latest version';
-      $('banner').firstElementChild.textContent = `Leviosa Software ${latest} is available.`;
-      $('banner').hidden = !newer;
+      checked = { latest, newer };
     } catch {
-      $('updateNote').textContent = 'Could not check. Are you online?';
+      checked = { latest: null, newer: false };
     }
+    showUpdate();
     $('checkNow').disabled = false;
   }
 

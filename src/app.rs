@@ -1,25 +1,30 @@
 //! The event loop: mute state, shortcut, tray and the window (which exists only while open).
+use crate::apps;
+use crate::fonts;
+use crate::keys::{Act, Keys};
+use crate::lang::{arabic, tr};
+use crate::sound;
 use crate::look::{apply_material, system_accent, system_dark, tray_pixels};
-use crate::overlay::{Overlay, SHOW_REQUESTED, display_names};
-use crate::settings::{Settings, folder};
+use crate::overlay::{ARABIC, COMMANDS, Overlay, SHOW_REQUESTED, display_names};
+use crate::settings::{Profile, Settings, folder};
 use crate::shortcut::{Recorded, Shortcut, record};
 use crate::stream::{Control, Engine, IDLE, PLAYING, RECORDING};
 use crate::audio;
-use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
+use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
 use serde_json::{Value, json};
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
-use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
+use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows, WindowExtWindows};
 use tao::window::{Theme, Window, WindowBuilder};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use windows::Win32::Media::Audio::{eCapture, eRender};
-use windows::Win32::System::Diagnostics::Debug::Beep;
 use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 
 const PAGE: &str = include_str!("ui.html");
@@ -28,9 +33,31 @@ const RUN_NAME: &str = "LeviosaSoftware";
 const FULL: LogicalSize<f64> = LogicalSize::new(940.0, 640.0);
 const COMPACT: LogicalSize<f64> = LogicalSize::new(320.0, 92.0);
 
+/// What a second launch can ask for.
+pub const TOGGLE: usize = 1;
+pub const MUTE: usize = 2;
+pub const UNMUTE: usize = 3;
+
+/// The extra shortcuts and what they do.
+const EXTRAS: [(&str, Act); 5] = [
+    ("mute", Act::Mute),
+    ("unmute", Act::Unmute),
+    ("talk", Act::Talk),
+    ("volumeUp", Act::VolumeUp),
+    ("volumeDown", Act::VolumeDown),
+];
+
+/// The profile in force, and how the mic was before it.
+struct Active {
+    profile: Profile,
+    muted_before: bool,
+}
+
 enum Signal {
     Ui(String),
-    Hotkey,
+    Hotkey(u32),
+    /// A sound file chosen for muting (true) or unmuting.
+    Sound(bool, PathBuf),
     Menu(String),
     Open,
 }
@@ -65,8 +92,11 @@ fn tray_icon(color: [u8; 3], crossed: bool) -> tray_icon::Icon {
     tray_icon::Icon::from_rgba(tray_pixels(color, crossed), 32, 32).expect("icon buffer is 32x32 RGBA")
 }
 
-/// Tray menu entries that show a tick.
+/// Tray menu entries, kept to tick them and to change their language.
 struct Ticks {
+    open: MenuItem,
+    mute: MenuItem,
+    quit: MenuItem,
     badge: CheckMenuItem,
     popup: CheckMenuItem,
     compact: CheckMenuItem,
@@ -91,7 +121,14 @@ struct App {
     displays: Vec<String>,
     moving_badge: bool,
     tooltip: String,
-    hotkeys: Option<GlobalHotKeyManager>,
+    keys: Keys,
+    /// When push-to-talk closes, after the release delay.
+    release_at: Option<Instant>,
+    active: Option<Active>,
+    profiles_checked: Instant,
+    /// Programs with a window, for the profile list.
+    apps: Vec<String>,
+    arabic: bool,
     mic: Option<audio::Endpoint>,
     muted: Option<bool>,
     control: Arc<Control>,
@@ -99,8 +136,8 @@ struct App {
     engine_started: Instant,
     devices: Value,
     autostart: bool,
-    recording: bool,
-    held: bool,
+    /// The shortcut being recorded.
+    recording: Option<String>,
     error: String,
     sent: String,
     ticks: u64,
@@ -108,18 +145,145 @@ struct App {
 }
 
 impl App {
-    fn hold_mode(&self) -> bool {
-        self.settings.mode != "toggle"
+    /// How the main shortcut works right now: a profile overrides the setting.
+    fn mode(&self) -> &str {
+        self.active.as_ref().map_or(&self.settings.mode, |a| &a.profile.mode)
     }
 
-    /// (Re)claims the global shortcut; hold modes watch the keys instead.
-    fn register(&mut self) {
-        let Some(manager) = &self.hotkeys else { return };
-        let Some(key) = self.shortcut.hotkey() else { return };
-        let _ = manager.unregister(key);
-        if !self.hold_mode() && !self.recording && manager.register(key).is_err() {
-            self.error = format!("{} is already used by another program. Pick another shortcut.", self.shortcut.parts().join(" + "));
+    fn hold_mode(&self) -> bool {
+        self.mode() != "toggle"
+    }
+
+    fn bound(&self, name: &str) -> Option<Shortcut> {
+        if name == "main" {
+            return Some(self.shortcut.clone());
         }
+        self.settings.keys.get(name).and_then(|text| Shortcut::parse(text))
+    }
+
+    /// (Re)claims every shortcut.
+    fn register(&mut self) {
+        if self.recording.is_some() {
+            self.keys.clear();
+            return;
+        }
+        let main = match self.mode() {
+            "talk" => Act::Talk,
+            "mute" => Act::HoldMute,
+            _ => Act::Toggle,
+        };
+        let mut list = vec![(self.shortcut.clone(), main)];
+        list.extend(EXTRAS.iter().filter_map(|(name, act)| Some((self.bound(name)?, *act))));
+        if let Some(taken) = self.keys.set(list) {
+            self.error = format!("{} is already used by another program. Pick another shortcut.", taken.parts().join(" + "));
+        }
+    }
+
+    /// Carries out a shortcut: `down` is pressed or released.
+    fn act(&mut self, act: Act, down: bool) {
+        match act {
+            Act::Toggle if down => {
+                self.toggle();
+                self.popup();
+            }
+            Act::Mute | Act::Unmute if down => self.switch(act == Act::Mute, true),
+            Act::HoldMute => self.switch(down, false),
+            Act::Talk if down => {
+                self.release_at = None;
+                self.switch(false, false);
+            }
+            Act::Talk => {
+                self.release_at = Some(Instant::now() + Duration::from_millis(self.settings.release_delay as u64));
+            }
+            Act::VolumeUp | Act::VolumeDown if down => {
+                let step = if act == Act::VolumeUp { 5.0 } else { -5.0 };
+                let Some(mic) = &self.mic else { return };
+                let level = (mic.level() + step).clamp(0.0, 100.0).round();
+                self.volume(level);
+            }
+            _ => {}
+        }
+    }
+
+    /// Mutes or unmutes, with the sound, and the popup if asked for.
+    fn switch(&mut self, muted: bool, popup: bool) {
+        if self.muted != Some(muted) {
+            self.set_muted(muted);
+            self.sound(muted);
+        }
+        if popup {
+            self.popup();
+        }
+    }
+
+    fn command_line(&mut self, command: usize) {
+        match command {
+            TOGGLE => {
+                self.toggle();
+                self.popup();
+            }
+            MUTE => self.switch(true, true),
+            UNMUTE => self.switch(false, true),
+            _ => {}
+        }
+    }
+
+    fn volume(&mut self, level: f32) {
+        if let Some(mic) = &self.mic {
+            mic.set_level(level);
+        }
+        if self.settings.lock_volume {
+            self.settings.locked_level = level;
+            self.save();
+        }
+    }
+
+    /// Switches profile when its program starts or stops.
+    fn check_profiles(&mut self) {
+        self.profiles_checked = Instant::now();
+        if self.settings.profiles.is_empty() && self.active.is_none() {
+            return;
+        }
+        let running = apps::running();
+        let found = self.settings.profiles.iter().find(|p| running.iter().any(|r| r.eq_ignore_ascii_case(&p.exe))).cloned();
+        if found.as_ref() == self.active.as_ref().map(|a| &a.profile) {
+            return;
+        }
+        let before = self.active.as_ref().map_or(self.muted == Some(true), |a| a.muted_before);
+        self.active = found.map(|profile| Active { profile, muted_before: before });
+        self.release_at = None;
+        self.register();
+        match self.active.as_ref().map(|a| a.profile.mode.clone()).as_deref() {
+            Some("talk") => self.set_muted(true),
+            Some("mute") => self.set_muted(false),
+            Some(_) => {}
+            // Back to how it was, except that push-to-talk as your own setting stays muted.
+            None => self.set_muted(before || self.settings.mode == "talk"),
+        }
+    }
+
+    fn language(&mut self) {
+        self.arabic = arabic(&self.settings.language);
+        ARABIC.store(self.arabic, Relaxed);
+        let ar = self.arabic;
+        let t = &self.ticks_menu;
+        t.open.set_text(tr(ar, "Open Leviosa Software"));
+        t.mute.set_text(tr(ar, "Mute / unmute"));
+        t.quit.set_text(tr(ar, "Quit"));
+        t.badge.set_text(tr(ar, "Badge while muted"));
+        t.popup.set_text(tr(ar, "Popup on shortcut"));
+        t.compact.set_text(tr(ar, "Compact window"));
+    }
+
+    fn choose_sound(&mut self, muted: bool) {
+        let owner = self.view.as_ref().map_or(0, |(_, w)| w.hwnd());
+        let proxy = self.proxy.clone();
+        // On its own thread, so the shortcuts keep working while the box is open.
+        std::thread::spawn(move || {
+            if let Some(path) = sound::ask_for_file(owner) {
+                let _ = proxy.send_event(Signal::Sound(muted, path));
+            }
+        });
     }
 
     fn save(&mut self) {
@@ -141,15 +305,18 @@ impl App {
     fn toggle(&mut self) {
         let Some(muted) = self.mic.as_ref().and_then(audio::Endpoint::muted) else { return };
         self.set_muted(!muted);
-        self.beep(!muted);
+        self.sound(!muted);
     }
 
-    fn beep(&self, muted: bool) {
+    fn sound(&self, muted: bool) {
         if self.settings.sound {
-            std::thread::spawn(move || unsafe {
-                let _ = Beep(if muted { 400 } else { 900 }, 110);
-            });
+            self.play(muted);
         }
+    }
+
+    fn play(&self, muted: bool) {
+        let name = if muted { &self.settings.mute_sound } else { &self.settings.unmute_sound };
+        sound::play(muted, !name.is_empty(), self.settings.sound_volume);
     }
 
     /// Notices mute changes made here or anywhere else.
@@ -189,10 +356,10 @@ impl App {
         let Some(tray) = &self.tray else { return };
         let tip = match (self.muted, &self.mic) {
             (Some(muted), Some(mic)) => {
-                let state = if muted { "MUTED" } else { "live" };
-                format!("Leviosa Software: {state}, volume {}%", mic.level().round())
+                let state = tr(self.arabic, if muted { "muted" } else { "live" });
+                format!("Leviosa Software: {state}, {} {}%", tr(self.arabic, "volume"), mic.level().round())
             }
-            _ => "Leviosa Software: no microphone".into(),
+            _ => format!("Leviosa Software: {}", tr(self.arabic, "no microphone")),
         };
         if tip != self.tooltip {
             let _ = tray.set_tooltip(Some(&tip));
@@ -259,6 +426,9 @@ impl App {
         self.devices = json!({"inputs": list(eCapture), "outputs": list(eRender)});
         self.accent = system_accent();
         self.displays = display_names();
+        if self.view.is_some() {
+            self.apps = apps::windowed();
+        }
     }
 
     fn open_window(&mut self, target: &EventLoopWindowTarget<Signal>) -> wry::Result<()> {
@@ -288,7 +458,7 @@ impl App {
         let proxy = self.proxy.clone();
         let view = WebViewBuilder::new_with_web_context(&mut self.web)
             .with_transparent(true)
-            .with_html(PAGE)
+            .with_html(fonts::page(PAGE))
             .with_devtools(false)
             .with_browser_accelerator_keys(false)
             .with_ipc_handler(move |request| {
@@ -298,6 +468,7 @@ impl App {
         self.view = Some((view, window));
         self.ready = false;
         self.sent.clear();
+        self.apps = apps::windowed();
         Ok(())
     }
 
@@ -308,8 +479,7 @@ impl App {
         self.ready = false;
         self.control.monitor.store(false, Relaxed);
         self.control.test.store(IDLE, Relaxed);
-        if self.recording {
-            self.recording = false;
+        if self.recording.take().is_some() {
             self.register();
         }
         if !self.settings.keep_in_tray || self.tray.is_none() {
@@ -341,6 +511,7 @@ impl App {
             "close" => self.close_window(),
             "quit" => self.quit = true,
             // The address is fixed here so the page cannot open anything else.
+            "dismiss" => self.error.clear(),
             "openRelease" => {
                 let page = "https://github.com/i1Zeus/leviosa-software/releases/latest";
                 let _ = std::process::Command::new("explorer").arg(page).spawn();
@@ -351,15 +522,7 @@ impl App {
                     self.toggle();
                 }
             }
-            "volume" => {
-                if let Some(mic) = &self.mic {
-                    mic.set_level(number);
-                }
-                if self.settings.lock_volume {
-                    self.settings.locked_level = number;
-                    self.save();
-                }
-            }
+            "volume" => self.volume(number),
             "input" | "output" => {
                 if let Err(e) = audio::set_default(&word) {
                     self.error = format!("Could not switch device: {e}");
@@ -375,9 +538,48 @@ impl App {
             "test" => self.control.test.store(RECORDING, Relaxed),
             "record" => {
                 self.error.clear();
-                self.recording = true;
-                // Released so the current shortcut can be captured again.
+                self.recording = Some(word);
+                // Released so the current shortcuts can be captured again.
                 self.register();
+            }
+            "clearKey" => {
+                self.error.clear();
+                self.option(|s| {
+                    s.keys.remove(&word);
+                });
+                self.register();
+            }
+            "releaseDelay" => self.option(|s| s.release_delay = number.clamp(0.0, 1000.0)),
+            "addProfile" if !word.is_empty() => {
+                self.option(|s| {
+                    s.profiles.retain(|p| !p.exe.eq_ignore_ascii_case(&word));
+                    s.profiles.push(Profile { exe: word, mode: "talk".into() });
+                });
+                self.check_profiles();
+            }
+            "profileMode" => {
+                let exe = value["exe"].as_str().unwrap_or_default().to_string();
+                let mode = value["mode"].as_str().unwrap_or_default().to_string();
+                if ["toggle", "talk", "mute"].contains(&mode.as_str()) {
+                    self.option(|s| s.profiles.iter_mut().filter(|p| p.exe == exe).for_each(|p| p.mode = mode.clone()));
+                    self.check_profiles();
+                }
+            }
+            "removeProfile" => {
+                self.option(|s| s.profiles.retain(|p| p.exe != word));
+                self.check_profiles();
+            }
+            "soundVolume" => self.option(|s| s.sound_volume = number.clamp(0.0, 100.0)),
+            "chooseSound" => self.choose_sound(word == "mute"),
+            "testSound" => self.play(word == "mute"),
+            "resetSound" => {
+                let muted = word == "mute";
+                let _ = std::fs::remove_file(sound::file(muted));
+                self.option(|s| if muted { s.mute_sound.clear() } else { s.unmute_sound.clear() });
+            }
+            "language" => {
+                self.option(|s| s.language = word);
+                self.language();
             }
             "autostart" => {
                 if set_autostart(flag) {
@@ -389,11 +591,13 @@ impl App {
             "mode" if ["toggle", "talk", "mute"].contains(&word.as_str()) => {
                 self.settings.mode = word;
                 self.error.clear();
-                self.held = false;
+                self.release_at = None;
                 self.save();
                 self.register();
                 // Push-to-talk starts muted; leaving a hold mode never leaves you stuck muted.
-                self.set_muted(self.settings.mode == "talk");
+                if self.active.is_none() {
+                    self.set_muted(self.settings.mode == "talk");
+                }
             }
             "theme" => {
                 self.option(|s| s.theme = word);
@@ -410,8 +614,12 @@ impl App {
             "compact" => self.set_compact(flag),
             "popup" => self.option(|s| s.popup = flag),
             "moveBadge" => self.move_badge(flag),
-            "badgeSize" => self.option(|s| s.badge_size = word),
-            "badgeOpacity" => self.option(|s| s.badge_opacity = number),
+            "badgeSize" => self.look(|s| s.badge_size = word),
+            "badgeOpacity" => self.look(|s| s.badge_opacity = number),
+            "badgeStyle" => self.look(|s| s.badge_style = word),
+            "badgeShape" => self.look(|s| s.badge_shape = word),
+            "badgeColor" => self.look(|s| s.badge_color = word),
+            "badgePulse" => self.look(|s| s.badge_pulse = flag),
             "badgeMonitor" => self.option(|s| {
                 s.badge_monitor = word.parse().unwrap_or(0);
                 if s.badge_position == "custom" {
@@ -438,6 +646,14 @@ impl App {
         }
     }
 
+    /// A change to the badge's looks, shown for a moment even while live.
+    fn look(&mut self, change: impl FnOnce(&mut Settings)) {
+        if let Some(overlay) = &self.overlay {
+            overlay.preview();
+        }
+        self.option(change);
+    }
+
     fn option(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.settings);
         self.save();
@@ -445,21 +661,27 @@ impl App {
     }
 
     fn poll_recording(&mut self) {
+        let Some(name) = self.recording.clone() else { return };
         match record() {
             Recorded::Waiting => return,
             Recorded::Cancelled => {}
             Recorded::Done(shortcut) => {
-                if let (Some(m), Some(old)) = (&self.hotkeys, self.shortcut.hotkey()) {
-                    let _ = m.unregister(old);
+                let used = std::iter::once("main")
+                    .chain(EXTRAS.iter().map(|e| e.0))
+                    .any(|other| other != name && self.bound(other).as_ref() == Some(&shortcut));
+                if used {
+                    self.error = "Those keys already do something else here.".into();
+                } else if name == "main" {
+                    self.settings.shortcut = shortcut.text();
+                    self.shortcut = shortcut;
+                    self.save();
+                } else if EXTRAS.iter().any(|e| e.0 == name) {
+                    self.settings.keys.insert(name, shortcut.text());
+                    self.save();
                 }
-                self.shortcut = shortcut;
-                self.settings.shortcut = self.shortcut.text();
-                self.save();
-                // In hold modes the keys are already down: wait for a fresh press.
-                self.held = true;
             }
         }
-        self.recording = false;
+        self.recording = None;
         self.register();
     }
 
@@ -495,6 +717,11 @@ impl App {
             "settings": self.settings,
             "keys": self.shortcut.parts(),
             "recording": self.recording,
+            "extra": EXTRAS.iter().map(|(name, _)| (*name, self.bound(name).map(|s| s.parts()))).collect::<std::collections::BTreeMap<_, _>>(),
+            "apps": self.apps,
+            "profile": self.active.as_ref().map(|a| &a.profile),
+            "mode": self.mode(),
+            "arabic": self.arabic,
             "monitor": self.control.monitor.load(Relaxed),
             "test": test,
             "autostart": self.autostart,
@@ -509,16 +736,19 @@ impl App {
 
     fn tick(&mut self) {
         self.ticks += 1;
-        if self.recording {
+        if self.recording.is_some() {
             self.poll_recording();
-        } else if self.hold_mode() {
-            let held = self.shortcut.held();
-            if held != self.held {
-                self.held = held;
-                let muted = (self.settings.mode == "mute") == held;
-                self.set_muted(muted);
-                self.beep(muted);
+        } else {
+            for (act, down) in self.keys.poll() {
+                self.act(act, down);
             }
+        }
+        if self.release_at.is_some_and(|at| Instant::now() >= at) {
+            self.release_at = None;
+            self.switch(true, false);
+        }
+        if self.profiles_checked.elapsed() >= Duration::from_secs(2) {
+            self.check_profiles();
         }
         if self.ticks.is_multiple_of(100) {
             self.scan();
@@ -538,10 +768,13 @@ impl App {
         }
         if let Some(overlay) = &self.overlay {
             overlay.tick();
-            if self.muted == Some(true) {
+            if self.muted == Some(true) && self.settings.badge_pulse {
                 let phase = (self.ticks % 54) as f32 / 54.0;
                 overlay.pulse(0.5 + 0.5 * (phase * std::f32::consts::TAU).cos(), self.settings.badge_opacity);
             }
+        }
+        if self.overlay.as_ref().is_some_and(Overlay::preview_ended) {
+            self.show_state();
         }
         if self.ticks.is_multiple_of(30) {
             self.show_tooltip();
@@ -565,14 +798,14 @@ impl App {
     }
 }
 
-pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(start_hidden: bool, command: Option<usize>) -> Result<(), Box<dyn std::error::Error>> {
     let event_loop = EventLoopBuilder::<Signal>::with_user_event().build();
     let proxy = event_loop.create_proxy();
 
     let p = proxy.clone();
     GlobalHotKeyEvent::set_event_handler(Some(move |e: GlobalHotKeyEvent| {
         if e.state == HotKeyState::Pressed {
-            let _ = p.send_event(Signal::Hotkey);
+            let _ = p.send_event(Signal::Hotkey(e.id));
         }
     }));
     let p = proxy.clone();
@@ -588,20 +821,23 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
 
     let settings = Settings::load();
     let ticks_menu = Ticks {
-        badge: CheckMenuItem::with_id("badge", "Red badge while muted", true, settings.badge, None),
+        open: MenuItem::with_id("open", "Open Leviosa Software", true, None),
+        mute: MenuItem::with_id("mute", "Mute / unmute", true, None),
+        quit: MenuItem::with_id("quit", "Quit", true, None),
+        badge: CheckMenuItem::with_id("badge", "Badge while muted", true, settings.badge, None),
         popup: CheckMenuItem::with_id("popup", "Popup on shortcut", true, settings.popup, None),
         compact: CheckMenuItem::with_id("compact", "Compact window", true, settings.compact, None),
     };
     let menu = Menu::new();
     menu.append_items(&[
-        &MenuItem::with_id("open", "Open Leviosa Software", true, None),
-        &MenuItem::with_id("mute", "Mute / unmute", true, None),
+        &ticks_menu.open,
+        &ticks_menu.mute,
         &PredefinedMenuItem::separator(),
         &ticks_menu.badge,
         &ticks_menu.popup,
         &ticks_menu.compact,
         &PredefinedMenuItem::separator(),
-        &MenuItem::with_id("quit", "Quit", true, None),
+        &ticks_menu.quit,
     ])?;
 
     let mut app = App {
@@ -620,7 +856,12 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
         displays: Vec::new(),
         moving_badge: false,
         tooltip: String::new(),
-        hotkeys: GlobalHotKeyManager::new().ok(),
+        keys: Keys::new(),
+        release_at: None,
+        active: None,
+        profiles_checked: Instant::now(),
+        apps: Vec::new(),
+        arabic: false,
         mic: None,
         muted: None,
         control: Arc::default(),
@@ -628,18 +869,20 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
         engine_started: Instant::now(),
         devices: Value::Null,
         autostart: reg(&["query", RUN_KEY, "/v", RUN_NAME]),
-        recording: false,
-        held: false,
+        recording: None,
         error: String::new(),
         sent: String::new(),
         ticks: 0,
         quit: false,
     };
+    fonts::load();
+    app.language();
     app.scan();
     app.register();
     if app.settings.start_muted || app.settings.mode == "talk" {
         app.set_muted(true);
     }
+    app.check_profiles();
 
     let mut menu = Some(menu);
     let mut next = Instant::now();
@@ -658,15 +901,23 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 app.sync();
                 app.show_state();
+                if let Some(command) = command {
+                    app.command_line(command);
+                }
                 open = !start_hidden || app.tray.is_none();
             }
             Event::UserEvent(Signal::Ui(text)) => app.command(&text),
-            Event::UserEvent(Signal::Hotkey) => {
-                if !app.hold_mode() && !app.recording {
-                    app.toggle();
-                    app.popup();
+            Event::UserEvent(Signal::Hotkey(id)) => {
+                if app.recording.is_none()
+                    && let Some(act) = app.keys.pressed(id)
+                {
+                    app.act(act, true);
                 }
             }
+            Event::UserEvent(Signal::Sound(muted, path)) => match sound::adopt(&path, muted) {
+                Some(name) => app.option(|s| if muted { s.mute_sound = name } else { s.unmute_sound = name }),
+                None => app.error = "That file could not be used. Pick a WAV file under 5 MB.".into(),
+            },
             Event::UserEvent(Signal::Menu(id)) => match id.as_str() {
                 "open" => open = true,
                 "mute" => {
@@ -686,6 +937,10 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => app.close_window(),
             _ => {}
         }
+        let asked: Vec<usize> = COMMANDS.lock().map(|mut list| list.drain(..).collect()).unwrap_or_default();
+        for command in asked {
+            app.command_line(command);
+        }
         if SHOW_REQUESTED.swap(false, Relaxed) {
             open = true;
         }
@@ -697,14 +952,14 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
             next = Instant::now() + Duration::from_millis(15);
             // Nothing to animate and no keys to watch: wake far less often.
             let popup = app.overlay.as_ref().is_some_and(Overlay::popup_open);
-            if app.view.is_none() && app.muted != Some(true) && !app.hold_mode() && !popup {
+            if app.view.is_none() && app.muted != Some(true) && !app.keys.watching() && app.release_at.is_none() && !popup {
                 next += Duration::from_millis(35);
             }
         }
         *flow = ControlFlow::WaitUntil(next);
         if app.quit {
             // Push-to-talk must not leave the mic muted behind it.
-            if app.settings.mode == "talk" {
+            if app.mode() == "talk" {
                 app.set_muted(false);
             }
             app.engine = None;

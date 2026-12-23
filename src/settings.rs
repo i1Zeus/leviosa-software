@@ -1,6 +1,15 @@
 //! Stored as JSON in %APPDATA%\LeviosaSoftware\settings.json.
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
+
+/// While this program is running, the main shortcut works in this mode.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct Profile {
+    /// File name, such as game.exe
+    pub exe: String,
+    pub mode: String,
+}
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(default)]
@@ -12,6 +21,13 @@ pub struct Settings {
     pub badge: bool,
     /// "top-left", "top", "top-right", "bottom" or "custom" (where it was dragged to)
     pub badge_position: String,
+    /// "icon", "both" (icon and words) or "text"
+    pub badge_style: String,
+    /// "circle", "rounded" or "square"
+    pub badge_shape: String,
+    /// "#rrggbb"
+    pub badge_color: String,
+    pub badge_pulse: bool,
     pub badge_x: i32,
     pub badge_y: i32,
     /// "small", "medium" or "large"
@@ -38,6 +54,18 @@ pub struct Settings {
     /// The small always-on-top window
     pub compact: bool,
     pub check_updates: bool,
+    /// Extra shortcuts: "mute", "unmute", "talk", "volumeUp" and "volumeDown"
+    pub keys: BTreeMap<String, String>,
+    /// Milliseconds push-to-talk stays open after the key is let go
+    pub release_delay: f32,
+    pub profiles: Vec<Profile>,
+    /// 0 to 100, for the mute and unmute sounds
+    pub sound_volume: f32,
+    /// Name of the chosen file, empty for the built-in beep
+    pub mute_sound: String,
+    pub unmute_sound: String,
+    /// "system", "en" or "ar"
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -48,6 +76,10 @@ impl Default for Settings {
             sound: true,
             badge: true,
             badge_position: "top".into(),
+            badge_style: "icon".into(),
+            badge_shape: "circle".into(),
+            badge_color: "#e03131".into(),
+            badge_pulse: true,
             badge_x: 0,
             badge_y: 0,
             badge_size: "medium".into(),
@@ -65,6 +97,13 @@ impl Default for Settings {
             material: "mica".into(),
             compact: false,
             check_updates: true,
+            keys: BTreeMap::new(),
+            release_delay: 0.0,
+            profiles: Vec::new(),
+            sound_volume: 60.0,
+            mute_sound: String::new(),
+            unmute_sound: String::new(),
+            language: "system".into(),
         }
     }
 }

@@ -76,6 +76,20 @@ fn segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
     (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
 }
 
+/// Whether a point of a 32 by 32 icon is part of the microphone, struck through or not.
+pub fn mic_covers(p: (f32, f32), crossed: bool) -> bool {
+    let body = segment(p, (16.0, 9.0), (16.0, 15.0)) <= 3.6;
+    let cradle = p.1 >= 15.0 && ((p.0 - 16.0).hypot(p.1 - 15.0) - 7.0).abs() <= 1.2;
+    let stand = segment(p, (16.0, 22.0), (16.0, 25.5)) <= 1.2 || segment(p, (12.0, 26.0), (20.0, 26.0)) <= 1.2;
+    let mic = body || cradle || stand;
+    if !crossed {
+        return mic;
+    }
+    // A gap around the line keeps it readable where it crosses the microphone.
+    let line = segment(p, (7.0, 7.0), (25.0, 25.0));
+    line <= 1.4 || (mic && line > 3.0)
+}
+
 /// A round tray icon with a white microphone, struck through when muted.
 pub fn tray_pixels(color: [u8; 3], crossed: bool) -> Vec<u8> {
     const SIZE: usize = 32;
@@ -90,11 +104,7 @@ pub fn tray_pixels(color: [u8; 3], crossed: bool) -> Vec<u8> {
                     continue;
                 }
                 inside += 1;
-                let body = segment(p, (16.0, 9.0), (16.0, 15.0)) <= 3.6;
-                let cradle = p.1 >= 15.0 && ((p.0 - 16.0).hypot(p.1 - 15.0) - 7.0).abs() <= 1.2;
-                let stand = segment(p, (16.0, 22.0), (16.0, 25.5)) <= 1.2 || segment(p, (12.0, 26.0), (20.0, 26.0)) <= 1.2;
-                let slash = crossed && segment(p, (7.0, 7.0), (25.0, 25.0)) <= 1.7;
-                white += u32::from(body || cradle || stand || slash);
+                white += u32::from(mic_covers(p, crossed));
             }
             let share = if inside == 0 { 0.0 } else { white as f32 / inside as f32 };
             for channel in color {

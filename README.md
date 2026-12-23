@@ -11,7 +11,11 @@ It was made for the Fantech Leviosa, whose touch mute button can be unreliable o
 ## Features
 
 - **Your own shortcut:** any key or combination, as toggle, push to talk or hold to mute
-- **You can see you're muted:** a red badge stays above other windows, with an optional beep
+- **More shortcuts:** separate keys for mute, unmute, push to talk and volume, including mouse buttons, with a release delay
+- **Per-app profiles:** for example push to talk whenever a game is running
+- **Stream Deck and scripts:** run it with `--toggle`, `--mute` or `--unmute`
+- **You can see you're muted:** a muted-mic badge stays above other windows, with your choice of look, shape and color,, with a sound of your choice
+- **English and Arabic**, with a right-to-left layout
 - **Sound:** mic volume, lock it so games can't change it, pick input and output
 - **Test:** hear yourself, or record 5 seconds and play it back
 - **Tells you about updates:** a download button appears when a newer version is out
@@ -53,6 +57,8 @@ With [Rust](https://rustup.rs) (MSVC toolchain) installed:
 The setup and portable exe files end up in `dist`.
 
 ## Credits
+
+- Fonts: [Rubik](https://github.com/googlefonts/rubik) and [Cairo](https://github.com/Gue3bara/Cairo), under the SIL Open Font License ([licences](src/fonts))
 
 The look is inspired by the [Arke](https://github.com/Koimsurai/Arke) file manager. No Arke code or assets are used.
 
