@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn a_wave_file_is_read_back_at_the_chosen_volume() {
         let half = convert(&wave(1, RATE, &[20_000, -20_000]), 0.5).unwrap();
-        let samples: Vec<i16> = half[44..].chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+        let samples: Vec<i16> = half[44..].as_chunks::<2>().0.iter().map(|s| i16::from_le_bytes(*s)).collect();
         assert!((samples[0] - 10_000).abs() < 3 && (samples[1] + 10_000).abs() < 3, "{samples:?}");
     }
 

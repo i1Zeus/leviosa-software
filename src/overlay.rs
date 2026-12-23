@@ -187,7 +187,7 @@ fn render(pixels: &mut [u8], size: (i32, i32), background: [u8; 3], radius: f32,
     let ink = if light { [24.0, 24.0, 28.0] } else { [255.0f32; 3] };
     // Screen pixels per unit of the 32 by 32 microphone drawing.
     let unit = height * 0.86 / 32.0;
-    for (i, pixel) in pixels.chunks_exact_mut(4).enumerate() {
+    for (i, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         let (x, y) = ((i as i32 % size.0) as f32, (i as i32 / size.0) as f32);
         let (mut inside, mut marked) = (0u32, 0u32);
         for s in 0..16 {
@@ -243,7 +243,7 @@ fn coverage(dc: HDC, size: (i32, i32), area: RECT) -> Vec<u8> {
         SetBkMode(dc, TRANSPARENT);
         text(dc, tr(ARABIC.load(Relaxed), "MIC MUTED"), area, size.1 * 11 / 20, 0x00FF_FFFF);
         let _ = GdiFlush();
-        let words = pixels.chunks_exact(4).map(|p| p[1]).collect();
+        let words = pixels.as_chunks::<4>().0.iter().map(|p| p[1]).collect();
         SelectObject(dc, previous);
         let _ = DeleteObject(surface.into());
         words
@@ -471,7 +471,7 @@ mod tests {
         let mut pixels = vec![0; 44 * 44 * 4];
         render(&mut pixels, (44, 44), [200, 0, 0], 22.0, Some(22.0), &[]);
         assert_eq!(pixels[3], 0, "corner is see-through");
-        assert!(pixels.chunks_exact(4).any(|p| p == [255, 255, 255, 255]), "no white ink");
-        assert!(pixels.chunks_exact(4).any(|p| p == [0, 0, 200, 255]), "no background");
+        assert!(pixels.as_chunks::<4>().0.contains(&[255, 255, 255, 255]), "no white ink");
+        assert!(pixels.as_chunks::<4>().0.contains(&[0, 0, 200, 255]), "no background");
     }
 }
