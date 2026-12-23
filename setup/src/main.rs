@@ -7,8 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, IPersistFile};
 use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Programs, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink};
-use windows::Win32::UI::WindowsAndMessaging::{IDOK, MB_ICONERROR, MB_ICONINFORMATION, MB_OKCANCEL, MessageBoxW};
-use windows::core::{GUID, HSTRING, Interface, w};
+use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, IDOK, MB_ICONERROR, MB_ICONINFORMATION, MB_OKCANCEL, MessageBoxW, PostMessageW, WM_APP,
+};
+use windows::core::{GUID, HSTRING, Interface, PCWSTR, w};
 
 const APP: &[u8] = include_bytes!(env!("LEVIOSA_EXE"));
 const NAME: &str = "Leviosa Software";
@@ -34,12 +37,31 @@ fn shortcut(folder: &GUID, target: &Path) -> windows::core::Result<()> {
     }
 }
 
+/// The app's always-present hidden window, if a copy is running.
+fn running() -> Option<HWND> {
+    unsafe { FindWindowW(w!("LeviosaBadge"), PCWSTR::null()) }.ok()
+}
+
+/// Asks the running copy to quit properly, which older versions ignore.
+fn ask_to_quit() {
+    let Some(window) = running() else { return };
+    // The command message and the number for "quit", as the app knows them.
+    let _ = unsafe { PostMessageW(Some(window), WM_APP + 2, WPARAM(4), LPARAM(0)) };
+    for _ in 0..20 {
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if running().is_none() {
+            return;
+        }
+    }
+}
+
 fn install() -> Result<(), Box<dyn Error>> {
     let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("no LOCALAPPDATA")?).join("Programs").join(NAME);
     let exe = folder.join(format!("{NAME}.exe"));
     std::fs::create_dir_all(&folder)?;
     let quiet = |program: &str, args: &[&str]| Command::new(program).args(args).creation_flags(0x0800_0000).output();
     // An older copy has to be closed before its file can be replaced.
+    ask_to_quit();
     quiet("taskkill", &["/F", "/IM", "Leviosa Software.exe"])?;
     let mut written = std::fs::write(&exe, APP);
     for _ in 0..10 {
@@ -79,10 +101,15 @@ fn main() {
     let silent = std::env::args().any(|a| a.eq_ignore_ascii_case("/S"));
     let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
     if !silent {
+        let question = if running().is_some() {
+            w!("Leviosa Software is running.\n\nSetup will close it, install this version and open it again.")
+        } else {
+            w!("Install Leviosa Software for your account?\n\nIt adds a Desktop and Start menu shortcut, can be removed from Installed apps, and opens when setup finishes.")
+        };
         let answer = unsafe {
             MessageBoxW(
                 None,
-                w!("Install Leviosa Software for your account?\n\nIt adds a Desktop and Start menu shortcut and can be removed from Installed apps."),
+                question,
                 w!("Leviosa Software Setup"),
                 MB_OKCANCEL | MB_ICONINFORMATION,
             )

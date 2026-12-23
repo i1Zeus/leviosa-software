@@ -54,6 +54,8 @@ pub struct Settings {
     /// The small always-on-top window
     pub compact: bool,
     pub check_updates: bool,
+    /// The newest version already announced on screen.
+    pub update_seen: String,
     /// Extra shortcuts: "mute", "unmute", "talk", "volumeUp" and "volumeDown"
     pub keys: BTreeMap<String, String>,
     /// Milliseconds push-to-talk stays open after the key is let go
@@ -97,6 +99,7 @@ impl Default for Settings {
             material: "mica".into(),
             compact: false,
             check_updates: true,
+            update_seen: String::new(),
             keys: BTreeMap::new(),
             release_delay: 0.0,
             profiles: Vec::new(),
@@ -123,5 +126,27 @@ impl Settings {
     pub fn save(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(folder("APPDATA"))?;
         std::fs::write(folder("APPDATA").join("settings.json"), serde_json::to_string_pretty(self)?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_from_an_older_version_keep_what_they_had() {
+        let old: Settings = serde_json::from_str(r#"{"shortcut":"0000:PageDown","accent":"indigo","gone":1}"#).unwrap();
+        assert_eq!((old.shortcut.as_str(), old.accent.as_str()), ("0000:PageDown", "indigo"));
+        assert_eq!(old.badge_style, "icon");
+        assert!(old.check_updates);
+    }
+
+    #[test]
+    fn saved_settings_read_back_the_same() {
+        let mut settings = Settings::default();
+        settings.keys.insert("talk".into(), "0000:Mouse4".into());
+        settings.profiles.push(Profile { exe: "game.exe".into(), mode: "talk".into() });
+        let text = serde_json::to_string(&settings).unwrap();
+        assert_eq!(serde_json::from_str::<Settings>(&text).unwrap(), settings);
     }
 }

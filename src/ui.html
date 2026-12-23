@@ -243,7 +243,7 @@
 
     <main>
       <div id="error" role="alert"></div>
-      <div id="banner" role="status" hidden><span></span><button class="button accent" id="get">Download</button></div>
+      <div id="banner" role="status" hidden><span></span><button class="button accent" id="get">Install update</button></div>
 
       <div class="page on" id="home">
         <div class="card hero">
@@ -374,7 +374,7 @@
             <div class="chips" id="language"><button data-v="system">System</button><button data-v="en">English</button><button data-v="ar" lang="ar">العربية</button></div></div>
           <label class="row"><svg class="i"><use href="#power"/></svg><div class="t">Start with Windows<small>Waits quietly next to the clock</small></div><input type="checkbox" class="switch" id="autostart"></label>
           <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Close keeps it running<small>The shortcut keeps working</small></div><input type="checkbox" class="switch" id="keepInTray"></label>
-          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Check for updates automatically<small>Asks GitHub when you open this window</small></div><input type="checkbox" class="switch" id="checkUpdates"></label>
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Check for updates automatically<small>Asks GitHub once a day</small></div><input type="checkbox" class="switch" id="checkUpdates"></label>
           <div class="row"><svg class="i"><use href="#play"/></svg><div class="t">Updates<small id="updateNote">Not checked yet</small></div><button class="button" id="checkNow">Check now</button></div>
           <div class="row"><svg class="i"><use href="#gear"/></svg><div class="t">Leviosa Software <span id="version"></span><small>The mic's own light is run by the mic, so mute is shown on screen instead.</small></div><button class="button" id="quit">Quit</button></div>
         </div>
@@ -411,8 +411,8 @@
   $('close').onclick = () => send('close');
   $('min').onclick = () => send('minimize');
   $('quit').onclick = () => send('quit');
-  $('get').onclick = () => send('openRelease');
-  $('checkNow').onclick = () => checkUpdates();
+  $('get').onclick = () => send(state?.update.canInstall ? 'installUpdate' : 'openRelease');
+  $('checkNow').onclick = () => send('checkNow');
   $('orb').onclick = $('qMute').onclick = $('tMute').onclick = $('miniMute').onclick = () => send('toggle');
   $('tCompact').onclick = () => send('compact', true);
   $('miniExpand').onclick = () => send('compact', false);
@@ -462,7 +462,7 @@
     r.style.setProperty('--fill', (r.value - (r.min || 0)) / ((r.max || 100) - (r.min || 0)) * 100 + '%');
     if (id === 'volume') $('volumeText').textContent = Math.round(value) + '%';
   }
-  const AR = {"Speakers or headphones":"السماعات","Display for the badge":"شاشة الشارة","Badge opacity":"شفافية الشارة","Running apps":"التطبيقات قيد التشغيل","Mica":"ميكا","Mica Alt":"ميكا البديلة","Acrylic":"أكريليك","Microphone":"الميكروفون","Quick actions":"إجراءات سريعة","Mute":"كتم","Listen":"استماع","Test":"اختبار","Mute badge":"شارة الكتم","Look":"الشكل","Icon only":"أيقونة فقط","Icon and text":"أيقونة ونص","Text only":"نص فقط","Shape":"القالب","Round":"دائري","Rounded":"حواف مستديرة","Square":"مربع","Color":"اللون","Black":"أسود","White":"أبيض","Any color":"أي لون","Pulse":"النبض","The badge fades in and out":"تظهر الشارة وتخفت تدريجياً","Badge":"الشارة","Sounds":"الأصوات","Lock":"قفل","Shortcut":"الاختصارات","When muted":"عند الكتم","Listen and test":"الاستماع والاختبار","Apps":"التطبيقات","Settings":"الإعدادات","Sound":"الصوت","Mic volume":"مستوى صوت الميكروفون","Output":"الإخراج","Lock mic volume":"قفل مستوى الصوت","Stops games and apps from changing it":"يمنع الألعاب والتطبيقات من تغييره","Keys":"المفاتيح","Any key, combination, or middle and side mouse button":"أي مفتاح أو تركيبة، أو زر الفأرة الأوسط أو الجانبي","Change":"تغيير","How it works":"طريقة العمل","Toggle":"تبديل","Push to talk":"اضغط للتحدث","Hold to mute":"اضغط للكتم","More shortcuts":"اختصارات إضافية","Always mutes":"يكتم دائماً","Unmute":"إلغاء الكتم","Always unmutes":"يلغي الكتم دائماً","Live only while held":"يعمل فقط أثناء الضغط","Volume up":"رفع الصوت","Volume down":"خفض الصوت","Mic volume, 5% a press":"صوت الميكروفون، 5% لكل ضغطة","Set":"تعيين","Not set":"غير معيّن","Remove":"إزالة","Release delay":"تأخير الإغلاق","Stream Deck and scripts":"Stream Deck والسكربتات","Run the app with one of these":"شغّل التطبيق بأحد هذه الأوامر","On screen":"على الشاشة","Floats above everything while muted":"تظهر فوق كل شيء أثناء الكتم","Badge position":"موضع الشارة","Top left":"أعلى اليسار","Top":"أعلى","Top right":"أعلى اليمين","Bottom":"أسفل","Custom":"مخصص","Put it anywhere":"ضعها في أي مكان","Move badge":"تحريك الشارة","Done":"تم","Drag the badge, then press Done":"اسحب الشارة ثم اضغط تم","Drag it to any spot on any display":"اسحبها إلى أي موضع على أي شاشة","Display":"الشاشة","Size":"الحجم","Small":"صغير","Medium":"متوسط","Large":"كبير","Opacity":"الشفافية","Popup on shortcut":"تنبيه عند الاختصار","A brief card saying muted or live":"بطاقة قصيرة تبيّن حالة الميكروفون","Sound and devices":"الصوت والأجهزة","Plays when you mute or unmute":"يعمل عند الكتم أو إلغائه","Sound volume":"مستوى صوت التنبيه","Mute sound":"صوت الكتم","Unmute sound":"صوت إلغاء الكتم","Play":"تشغيل","Choose file":"اختيار ملف","Reset":"استعادة","Built-in beep":"النغمة المدمجة","Mute every microphone":"كتم كل الميكروفونات","Including the webcam's":"بما فيها ميكروفون الكاميرا","Start muted":"البدء مكتوماً","Muted each time the app starts":"يُكتم عند كل تشغيل للتطبيق","Hear yourself":"اسمع نفسك","Use headphones, or it will howl":"استخدم سماعات الرأس لتجنب الصفير","Loudness of your own voice":"ارتفاع صوتك في السماعة","Mic test":"اختبار الميكروفون","Records 5 seconds, then plays it back":"يسجل 5 ثوانٍ ثم يعيدها","Start test":"ابدأ الاختبار","Speak now…":"تحدث الآن…","Playing back…":"جارٍ التشغيل…","Per-app profiles":"ملفات التطبيقات","Add a running app":"أضف تطبيقاً قيد التشغيل","Its mode applies while it is running":"يطبَّق وضعه ما دام يعمل","Add":"إضافة","No profiles yet":"لا توجد ملفات بعد","Active now":"مفعّل الآن","No apps to add":"لا توجد تطبيقات للإضافة","Theme and color":"المظهر واللون","Theme":"السمة","Light":"فاتح","Dark":"داكن","System":"النظام","Window material":"خامة النافذة","What shows behind the window":"ما يظهر خلف النافذة","This Windows version cannot show that one":"إصدار ويندوز هذا لا يدعمها","Solid":"معتم","Accent color":"لون التمييز","Selection, focus and buttons":"التحديد والأزرار","App":"التطبيق","Language":"اللغة","Start with Windows":"التشغيل مع ويندوز","Waits quietly next to the clock":"ينتظر بهدوء بجانب الساعة","Close keeps it running":"الإغلاق يبقيه يعمل","The shortcut keeps working":"يبقى الاختصار يعمل","Check for updates automatically":"التحقق من التحديثات تلقائياً","Asks GitHub when you open this window":"يسأل GitHub عند فتح هذه النافذة","Updates":"التحديثات","Not checked yet":"لم يتم التحقق بعد","Check now":"تحقق الآن","Checking…":"جارٍ التحقق…","You have the latest version":"لديك أحدث إصدار","Could not check. Are you online?":"تعذر التحقق. هل أنت متصل بالإنترنت؟","Download":"تنزيل","The mic's own light is run by the mic, so mute is shown on screen instead.":"ضوء الميكروفون يتحكم به الميكروفون نفسه، لذا تظهر حالة الكتم على الشاشة.","Quit":"إنهاء","Minimise":"تصغير","Close":"إغلاق","Full window":"النافذة الكاملة","Mute or unmute":"كتم أو إلغاء الكتم","Compact window":"نافذة مصغرة","Light or dark":"فاتح أو داكن","Windows accent color":"لون ويندوز","Orange":"برتقالي","Blue":"أزرق","Indigo":"نيلي","Purple":"بنفسجي","Pink":"وردي","Red":"أحمر","Gold":"ذهبي","No microphone":"لا يوجد ميكروفون","Muted":"مكتوم","Live":"يعمل","Plug in a microphone":"وصّل ميكروفوناً","Volume":"الصوت","Starting…":"جارٍ البدء…","Press your keys… (Esc cancels)":"اضغط المفاتيح… (Esc للإلغاء)","One press mutes, the next unmutes":"ضغطة تكتم والتالية تلغي الكتم","Muted until you hold the keys":"مكتوم حتى تضغط المفاتيح","Muted only while you hold the keys":"مكتوم فقط أثناء الضغط","toggles":"للتبديل","to talk":"للتحدث","mutes while held":"للكتم أثناء الضغط","None":"بدون","Those keys already do something else here.":"هذه المفاتيح مستخدمة لأمر آخر.","That file could not be used. Pick a WAV file under 5 MB.":"تعذر استخدام الملف. اختر ملف WAV أصغر من 5 ميجابايت."};
+  const AR = {"Install update":"تثبيت التحديث","Downloading the update…":"جارٍ تنزيل التحديث…","Asks GitHub once a day":"يسأل GitHub مرة يومياً","The update could not be downloaded. Try again later.":"تعذر تنزيل التحديث. حاول لاحقاً.","The downloaded update did not match its checksum, so it was not run.":"الملف المنزل لا يطابق بصمة التحقق، فلم يُشغَّل.","The setup program could not be started.":"تعذر تشغيل برنامج التثبيت.","Speakers or headphones":"السماعات","Display for the badge":"شاشة الشارة","Badge opacity":"شفافية الشارة","Running apps":"التطبيقات قيد التشغيل","Mica":"ميكا","Mica Alt":"ميكا البديلة","Acrylic":"أكريليك","Microphone":"الميكروفون","Quick actions":"إجراءات سريعة","Mute":"كتم","Listen":"استماع","Test":"اختبار","Mute badge":"شارة الكتم","Look":"الشكل","Icon only":"أيقونة فقط","Icon and text":"أيقونة ونص","Text only":"نص فقط","Shape":"القالب","Round":"دائري","Rounded":"حواف مستديرة","Square":"مربع","Color":"اللون","Black":"أسود","White":"أبيض","Any color":"أي لون","Pulse":"النبض","The badge fades in and out":"تظهر الشارة وتخفت تدريجياً","Badge":"الشارة","Sounds":"الأصوات","Lock":"قفل","Shortcut":"الاختصارات","When muted":"عند الكتم","Listen and test":"الاستماع والاختبار","Apps":"التطبيقات","Settings":"الإعدادات","Sound":"الصوت","Mic volume":"مستوى صوت الميكروفون","Output":"الإخراج","Lock mic volume":"قفل مستوى الصوت","Stops games and apps from changing it":"يمنع الألعاب والتطبيقات من تغييره","Keys":"المفاتيح","Any key, combination, or middle and side mouse button":"أي مفتاح أو تركيبة، أو زر الفأرة الأوسط أو الجانبي","Change":"تغيير","How it works":"طريقة العمل","Toggle":"تبديل","Push to talk":"اضغط للتحدث","Hold to mute":"اضغط للكتم","More shortcuts":"اختصارات إضافية","Always mutes":"يكتم دائماً","Unmute":"إلغاء الكتم","Always unmutes":"يلغي الكتم دائماً","Live only while held":"يعمل فقط أثناء الضغط","Volume up":"رفع الصوت","Volume down":"خفض الصوت","Mic volume, 5% a press":"صوت الميكروفون، 5% لكل ضغطة","Set":"تعيين","Not set":"غير معيّن","Remove":"إزالة","Release delay":"تأخير الإغلاق","Stream Deck and scripts":"Stream Deck والسكربتات","Run the app with one of these":"شغّل التطبيق بأحد هذه الأوامر","On screen":"على الشاشة","Floats above everything while muted":"تظهر فوق كل شيء أثناء الكتم","Badge position":"موضع الشارة","Top left":"أعلى اليسار","Top":"أعلى","Top right":"أعلى اليمين","Bottom":"أسفل","Custom":"مخصص","Put it anywhere":"ضعها في أي مكان","Move badge":"تحريك الشارة","Done":"تم","Drag the badge, then press Done":"اسحب الشارة ثم اضغط تم","Drag it to any spot on any display":"اسحبها إلى أي موضع على أي شاشة","Display":"الشاشة","Size":"الحجم","Small":"صغير","Medium":"متوسط","Large":"كبير","Opacity":"الشفافية","Popup on shortcut":"تنبيه عند الاختصار","A brief card saying muted or live":"بطاقة قصيرة تبيّن حالة الميكروفون","Sound and devices":"الصوت والأجهزة","Plays when you mute or unmute":"يعمل عند الكتم أو إلغائه","Sound volume":"مستوى صوت التنبيه","Mute sound":"صوت الكتم","Unmute sound":"صوت إلغاء الكتم","Play":"تشغيل","Choose file":"اختيار ملف","Reset":"استعادة","Built-in beep":"النغمة المدمجة","Mute every microphone":"كتم كل الميكروفونات","Including the webcam's":"بما فيها ميكروفون الكاميرا","Start muted":"البدء مكتوماً","Muted each time the app starts":"يُكتم عند كل تشغيل للتطبيق","Hear yourself":"اسمع نفسك","Use headphones, or it will howl":"استخدم سماعات الرأس لتجنب الصفير","Loudness of your own voice":"ارتفاع صوتك في السماعة","Mic test":"اختبار الميكروفون","Records 5 seconds, then plays it back":"يسجل 5 ثوانٍ ثم يعيدها","Start test":"ابدأ الاختبار","Speak now…":"تحدث الآن…","Playing back…":"جارٍ التشغيل…","Per-app profiles":"ملفات التطبيقات","Add a running app":"أضف تطبيقاً قيد التشغيل","Its mode applies while it is running":"يطبَّق وضعه ما دام يعمل","Add":"إضافة","No profiles yet":"لا توجد ملفات بعد","Active now":"مفعّل الآن","No apps to add":"لا توجد تطبيقات للإضافة","Theme and color":"المظهر واللون","Theme":"السمة","Light":"فاتح","Dark":"داكن","System":"النظام","Window material":"خامة النافذة","What shows behind the window":"ما يظهر خلف النافذة","This Windows version cannot show that one":"إصدار ويندوز هذا لا يدعمها","Solid":"معتم","Accent color":"لون التمييز","Selection, focus and buttons":"التحديد والأزرار","App":"التطبيق","Language":"اللغة","Start with Windows":"التشغيل مع ويندوز","Waits quietly next to the clock":"ينتظر بهدوء بجانب الساعة","Close keeps it running":"الإغلاق يبقيه يعمل","The shortcut keeps working":"يبقى الاختصار يعمل","Check for updates automatically":"التحقق من التحديثات تلقائياً","Asks GitHub when you open this window":"يسأل GitHub عند فتح هذه النافذة","Updates":"التحديثات","Not checked yet":"لم يتم التحقق بعد","Check now":"تحقق الآن","Checking…":"جارٍ التحقق…","You have the latest version":"لديك أحدث إصدار","Could not check. Are you online?":"تعذر التحقق. هل أنت متصل بالإنترنت؟","Download":"تنزيل","The mic's own light is run by the mic, so mute is shown on screen instead.":"ضوء الميكروفون يتحكم به الميكروفون نفسه، لذا تظهر حالة الكتم على الشاشة.","Quit":"إنهاء","Minimise":"تصغير","Close":"إغلاق","Full window":"النافذة الكاملة","Mute or unmute":"كتم أو إلغاء الكتم","Compact window":"نافذة مصغرة","Light or dark":"فاتح أو داكن","Windows accent color":"لون ويندوز","Orange":"برتقالي","Blue":"أزرق","Indigo":"نيلي","Purple":"بنفسجي","Pink":"وردي","Red":"أحمر","Gold":"ذهبي","No microphone":"لا يوجد ميكروفون","Muted":"مكتوم","Live":"يعمل","Plug in a microphone":"وصّل ميكروفوناً","Volume":"الصوت","Starting…":"جارٍ البدء…","Press your keys… (Esc cancels)":"اضغط المفاتيح… (Esc للإلغاء)","One press mutes, the next unmutes":"ضغطة تكتم والتالية تلغي الكتم","Muted until you hold the keys":"مكتوم حتى تضغط المفاتيح","Muted only while you hold the keys":"مكتوم فقط أثناء الضغط","toggles":"للتبديل","to talk":"للتحدث","mutes while held":"للكتم أثناء الضغط","None":"بدون","Those keys already do something else here.":"هذه المفاتيح مستخدمة لأمر آخر.","That file could not be used. Pick a WAV file under 5 MB.":"تعذر استخدام الملف. اختر ملف WAV أصغر من 5 ميجابايت."};
   let arabic = false;
   const t = s => arabic ? AR[s] ?? s : s;
   // Every fixed label, with its English kept so the language can be switched back.
@@ -484,7 +484,6 @@
     for (const [set, english] of labels) set(t(english));
     const current = document.querySelector('.item.on');
     $('crumb').textContent = current.textContent.trim();
-    if (checked) showUpdate();
   }
   const display = name => arabic ? name.replace(/^Display (\d+)/, 'الشاشة $1').replace(', main)', '، الرئيسية)') : name;
   const ERRORS = {
@@ -616,35 +615,23 @@
     $('test').textContent = t({ idle: 'Start test', recording: 'Speak now…', playing: 'Playing back…' }[s.test]);
     $('error').textContent = translateError(s.error);
     $('version').textContent = s.version;
-    // Once each time the window is opened.
-    if (!autoChecked) {
-      autoChecked = true;
-      if (set.check_updates) checkUpdates();
-    }
+    showUpdate(s);
   }
 
-  let autoChecked = false, checked = null;
-  function showUpdate() {
-    const { latest, newer } = checked;
-    $('updateNote').textContent = latest === null ? t('Could not check. Are you online?')
-      : !newer ? t('You have the latest version') : arabic ? `الإصدار ${latest} متاح` : `Version ${latest} is available`;
-    $('banner').firstElementChild.textContent = arabic ? `Leviosa Software ${latest} متاح.` : `Leviosa Software ${latest} is available.`;
+  function showUpdate(s) {
+    const { state: found, version, canInstall } = s.update;
+    const newer = version !== '';
+    $('updateNote').textContent = found === 'checking' ? t('Checking…')
+      : found === 'installing' ? t('Downloading the update…')
+      : found === 'failed' ? t('Could not check. Are you online?')
+      : newer ? (arabic ? `الإصدار ${version} متاح` : `Version ${version} is available`)
+      : found === 'latest' ? t('You have the latest version') : t('Not checked yet');
+    $('banner').firstElementChild.textContent = found === 'installing' ? t('Downloading the update…')
+      : arabic ? `Leviosa Software ${version} متاح.` : `Leviosa Software ${version} is available.`;
     $('banner').hidden = !newer;
-  }
-  async function checkUpdates() {
-    $('checkNow').disabled = true;
-    $('updateNote').textContent = t('Checking…');
-    try {
-      const reply = await fetch('https://api.github.com/repos/i1Zeus/leviosa-software/releases/latest', { cache: 'no-store' });
-      if (!reply.ok) throw new Error(reply.status);
-      const latest = String((await reply.json()).tag_name).replace(/^v/, '');
-      const newer = latest.localeCompare(state.version, undefined, { numeric: true }) > 0;
-      checked = { latest, newer };
-    } catch {
-      checked = { latest: null, newer: false };
-    }
-    showUpdate();
-    $('checkNow').disabled = false;
+    $('get').textContent = t(canInstall ? 'Install update' : 'Download');
+    $('get').disabled = found === 'installing';
+    $('checkNow').disabled = found === 'checking' || found === 'installing';
   }
 
   // Level bar: jumps up at once, falls back smoothly. Scale is -60 dB to 0 dB.

@@ -28,6 +28,7 @@ const POPUP_TIME: Duration = Duration::from_millis(1200);
 // What the popup paints, kept in its user data.
 const KIND_MUTED: isize = 1;
 const KIND_LIVE: isize = 2;
+const KIND_UPDATE: isize = 3;
 
 pub static SHOW_REQUESTED: AtomicBool = AtomicBool::new(false);
 /// Commands sent by other launches, such as `--toggle`.
@@ -89,6 +90,7 @@ unsafe fn paint(hwnd: HWND) {
         let (background, value) = match kind {
             KIND_MUTED => (0x0024_1F1F, "Microphone muted"),
             KIND_LIVE => (0x0024_1F1F, "Microphone live"),
+            KIND_UPDATE => (0x0024_1F1F, "Update available"),
             _ => (0x0024_1F1F, "Microphone muted"),
         };
         let value = &format!("\u{25CF}  {}", tr(ARABIC.load(Relaxed), value));
@@ -96,7 +98,11 @@ unsafe fn paint(hwnd: HWND) {
         FillRect(dc, &rect, brush);
         let _ = DeleteObject(brush.into());
         SetBkMode(dc, TRANSPARENT);
-        let color = if kind == KIND_LIVE { 0x0082_DC5A } else { 0x007A_7AFF };
+        let color = match kind {
+            KIND_LIVE => 0x0082_DC5A,
+            KIND_UPDATE => 0x00FF_FFFF,
+            _ => 0x007A_7AFF,
+        };
         text(dc, value, rect, rect.bottom * 2 / 5, color);
         let _ = EndPaint(hwnd, &info);
     }
@@ -399,10 +405,18 @@ impl Overlay {
     }
 
     pub fn popup(&self, muted: bool, settings: &Settings) {
+        self.card(if muted { KIND_MUTED } else { KIND_LIVE }, settings);
+    }
+
+    pub fn announce_update(&self, settings: &Settings) {
+        self.card(KIND_UPDATE, settings);
+    }
+
+    fn card(&self, kind: isize, settings: &Settings) {
         let size = scaled(POPUP, 1.0);
         let area = work_area(settings.badge_monitor);
         let origin = (area.left + (area.right - area.left - size.0) / 2, area.bottom - size.1 - 140);
-        unsafe { SetWindowLongPtrW(self.popup, GWLP_USERDATA, if muted { KIND_MUTED } else { KIND_LIVE }) };
+        unsafe { SetWindowLongPtrW(self.popup, GWLP_USERDATA, kind) };
         alpha(self.popup, 240);
         place(self.popup, origin, size);
         self.popup_shown.set(Some(Instant::now()));

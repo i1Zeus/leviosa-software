@@ -17,6 +17,8 @@ pub fn tr(arabic: bool, english: &'static str) -> &'static str {
         "Popup on shortcut" => "تنبيه عند الاختصار",
         "Compact window" => "نافذة مصغرة",
         "Quit" => "إنهاء",
+        "Update available" => "يتوفر تحديث",
+        "Update to" => "التحديث إلى",
         "MIC MUTED" => "الميكروفون مكتوم",
         "Microphone muted" => "تم كتم الميكروفون",
         "Microphone live" => "الميكروفون يعمل",

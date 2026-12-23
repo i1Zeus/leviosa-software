@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- The mute state survives unplugging the mic, a change of microphone and sleep
+- Update notices reach tray-only users, and updates install from inside the app after their checksum is verified
+- The setup program says when it is about to close a running copy, and lets it quit properly
+- Every change is built, tested and linted on GitHub
+
 ## 1.4.0
 
 - Extra shortcuts for mute, unmute, push to talk and volume; middle and side mouse buttons work

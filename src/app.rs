@@ -9,6 +9,7 @@ use crate::overlay::{ARABIC, COMMANDS, Overlay, SHOW_REQUESTED, display_names};
 use crate::settings::{Profile, Settings, folder};
 use crate::shortcut::{Recorded, Shortcut, record};
 use crate::stream::{Control, Engine, IDLE, PLAYING, RECORDING};
+use crate::update::{self, Check};
 use crate::audio;
 use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
 use serde_json::{Value, json};
@@ -37,6 +38,10 @@ const COMPACT: LogicalSize<f64> = LogicalSize::new(320.0, 92.0);
 pub const TOGGLE: usize = 1;
 pub const MUTE: usize = 2;
 pub const UNMUTE: usize = 3;
+pub const QUIT: usize = 4;
+
+/// How often GitHub is asked while the app runs.
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The extra shortcuts and what they do.
 const EXTRAS: [(&str, Act); 5] = [
@@ -56,6 +61,8 @@ struct Active {
 enum Signal {
     Ui(String),
     Hotkey(u32),
+    Checked(Check),
+    Downloaded(Result<PathBuf, &'static str>),
     /// A sound file chosen for muting (true) or unmuting.
     Sound(bool, PathBuf),
     Menu(String),
@@ -130,6 +137,18 @@ struct App {
     apps: Vec<String>,
     arabic: bool,
     mic: Option<audio::Endpoint>,
+    /// The microphone last used, to notice a different one taking its place.
+    mic_id: Option<String>,
+    /// The mute state to carry over when the microphone changes or the PC wakes.
+    wanted: Option<bool>,
+    scanned: Instant,
+    awake: std::time::SystemTime,
+    /// "", "checking", "latest", "available", "failed" or "installing"
+    update: &'static str,
+    newest: String,
+    checked: Option<Instant>,
+    menu: Menu,
+    update_entry: Option<MenuItem>,
     muted: Option<bool>,
     control: Arc<Control>,
     engine: Option<Engine>,
@@ -224,6 +243,7 @@ impl App {
             }
             MUTE => self.switch(true, true),
             UNMUTE => self.switch(false, true),
+            QUIT => self.quit = true,
             _ => {}
         }
     }
@@ -273,6 +293,70 @@ impl App {
         t.badge.set_text(tr(ar, "Badge while muted"));
         t.popup.set_text(tr(ar, "Popup on shortcut"));
         t.compact.set_text(tr(ar, "Compact window"));
+        if let Some(entry) = &self.update_entry {
+            entry.set_text(format!("{} {}", tr(ar, "Update to"), self.newest));
+        }
+    }
+
+    fn check_update(&mut self) {
+        self.checked = Some(Instant::now());
+        if self.update == "checking" || self.update == "installing" {
+            return;
+        }
+        self.update = "checking";
+        let proxy = self.proxy.clone();
+        std::thread::spawn(move || proxy.send_event(Signal::Checked(update::check())).ok());
+    }
+
+    fn found(&mut self, result: Check) {
+        match result {
+            Check::Latest => self.update = "latest",
+            // A failed check does not hide an update already found.
+            Check::Failed => self.update = if self.newest.is_empty() { "failed" } else { "available" },
+            Check::Newer(version) => {
+                if self.newest.is_empty() {
+                    let entry = MenuItem::with_id("update", "", true, None);
+                    let _ = self.menu.insert(&entry, 0);
+                    self.update_entry = Some(entry);
+                }
+                self.newest = version;
+                self.update = "available";
+                self.language();
+                // Said once per version, for those who only ever use the tray.
+                if self.settings.update_seen != self.newest {
+                    if let Some(overlay) = &self.overlay {
+                        overlay.announce_update(&self.settings);
+                    }
+                    self.settings.update_seen = self.newest.clone();
+                    self.save();
+                }
+            }
+        }
+    }
+
+    fn install_update(&mut self) {
+        if self.update != "available" || !update::installed() {
+            return;
+        }
+        self.update = "installing";
+        self.error.clear();
+        let proxy = self.proxy.clone();
+        let version = self.newest.clone();
+        std::thread::spawn(move || proxy.send_event(Signal::Downloaded(update::download(&version))).ok());
+    }
+
+    fn run_setup(&mut self, result: Result<PathBuf, &'static str>) {
+        let started = result.and_then(|setup| {
+            std::process::Command::new(setup).arg("/S").spawn().map_err(|_| "The setup program could not be started.")
+        });
+        match started {
+            // Leave so the setup program can replace this file; it opens the new version.
+            Ok(_) => self.quit = true,
+            Err(message) => {
+                self.update = "available";
+                self.error = message.into();
+            }
+        }
     }
 
     fn choose_sound(&mut self, muted: bool) {
@@ -293,6 +377,7 @@ impl App {
     }
 
     fn set_muted(&mut self, muted: bool) {
+        self.wanted = Some(muted);
         if let Some(mic) = &self.mic {
             mic.set_muted(muted);
         }
@@ -319,12 +404,38 @@ impl App {
         sound::play(muted, !name.is_empty(), self.settings.sound_volume);
     }
 
+    /// Looks the microphone up again. One that was not in use a moment ago is given
+    /// the mute state you had, so unplugging never leaves you live by surprise.
+    fn refresh_mic(&mut self) {
+        self.mic = audio::mic();
+        let id = self.mic.as_ref().map(|m| m.id.clone());
+        if id != self.mic_id {
+            self.mic_id = id;
+            self.restore_mute();
+        }
+    }
+
+    fn restore_mute(&mut self) {
+        let Some(muted) = self.wanted else { return };
+        if let Some(mic) = &self.mic {
+            mic.set_muted(muted);
+        }
+        if self.settings.mute_all {
+            audio::set_all_muted(muted);
+        }
+    }
+
     /// Notices mute changes made here or anywhere else.
     fn sync(&mut self) {
         let mut now = self.mic.as_ref().and_then(audio::Endpoint::muted);
         if now.is_none() {
-            self.mic = audio::mic();
+            // Gone, or restarted: forget it, so that whatever comes back is restored.
+            self.mic_id = None;
+            self.refresh_mic();
             now = self.mic.as_ref().and_then(audio::Endpoint::muted);
+        }
+        if now.is_some() {
+            self.wanted = now;
         }
         if now != self.muted {
             self.muted = now;
@@ -414,7 +525,8 @@ impl App {
 
     fn scan(&mut self) {
         // Picks up a mic that was plugged in or unplugged.
-        self.mic = audio::mic();
+        self.scanned = Instant::now();
+        self.refresh_mic();
         let list = |flow| {
             let current = audio::default_id(flow);
             audio::list(flow)
@@ -512,6 +624,8 @@ impl App {
             "quit" => self.quit = true,
             // The address is fixed here so the page cannot open anything else.
             "dismiss" => self.error.clear(),
+            "checkNow" => self.check_update(),
+            "installUpdate" => self.install_update(),
             "openRelease" => {
                 let page = "https://github.com/i1Zeus/leviosa-software/releases/latest";
                 let _ = std::process::Command::new("explorer").arg(page).spawn();
@@ -726,6 +840,7 @@ impl App {
             "test": test,
             "autostart": self.autostart,
             "version": env!("CARGO_PKG_VERSION"),
+            "update": {"state": self.update, "version": self.newest, "canInstall": update::installed()},
             "error": self.error,
             "material": self.material,
             "accent": self.accent.as_ref().map(|(light, dark)| json!({"light": light, "dark": dark})),
@@ -750,7 +865,18 @@ impl App {
         if self.profiles_checked.elapsed() >= Duration::from_secs(2) {
             self.check_profiles();
         }
-        if self.ticks.is_multiple_of(100) {
+        // A long gap in the clock means the PC slept.
+        let slept = self.awake.elapsed().is_ok_and(|gap| gap > Duration::from_secs(20));
+        self.awake = std::time::SystemTime::now();
+        if slept {
+            self.scan();
+            self.restore_mute();
+            self.checked = None;
+        }
+        if self.settings.check_updates && self.checked.is_none_or(|at| at.elapsed() > DAY) {
+            self.check_update();
+        }
+        if self.scanned.elapsed() >= Duration::from_millis(1500) {
             self.scan();
             // Windows may have switched between light and dark.
             if self.view.is_some() && self.dark != self.wants_dark() {
@@ -829,6 +955,7 @@ pub fn run(start_hidden: bool, command: Option<usize>) -> Result<(), Box<dyn std
         compact: CheckMenuItem::with_id("compact", "Compact window", true, settings.compact, None),
     };
     let menu = Menu::new();
+    let kept = menu.clone();
     menu.append_items(&[
         &ticks_menu.open,
         &ticks_menu.mute,
@@ -863,6 +990,15 @@ pub fn run(start_hidden: bool, command: Option<usize>) -> Result<(), Box<dyn std
         apps: Vec::new(),
         arabic: false,
         mic: None,
+        mic_id: None,
+        wanted: None,
+        scanned: Instant::now(),
+        awake: std::time::SystemTime::now(),
+        update: "",
+        newest: String::new(),
+        checked: None,
+        menu: kept,
+        update_entry: None,
         muted: None,
         control: Arc::default(),
         engine: None,
@@ -914,6 +1050,8 @@ pub fn run(start_hidden: bool, command: Option<usize>) -> Result<(), Box<dyn std
                     app.act(act, true);
                 }
             }
+            Event::UserEvent(Signal::Checked(result)) => app.found(result),
+            Event::UserEvent(Signal::Downloaded(result)) => app.run_setup(result),
             Event::UserEvent(Signal::Sound(muted, path)) => match sound::adopt(&path, muted) {
                 Some(name) => app.option(|s| if muted { s.mute_sound = name } else { s.unmute_sound = name }),
                 None => app.error = "That file could not be used. Pick a WAV file under 5 MB.".into(),
@@ -931,6 +1069,7 @@ pub fn run(start_hidden: bool, command: Option<usize>) -> Result<(), Box<dyn std
                     open = app.settings.compact;
                 }
                 "quit" => app.quit = true,
+                "update" => open = true,
                 _ => {}
             },
             Event::UserEvent(Signal::Open) => open = true,

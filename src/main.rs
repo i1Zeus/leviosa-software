@@ -13,6 +13,7 @@ mod shortcut;
 mod sound;
 mod stream;
 mod uninstall;
+mod update;
 
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -30,6 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "--toggle" => Some(app::TOGGLE),
         "--mute" => Some(app::MUTE),
         "--unmute" => Some(app::UNMUTE),
+        "--quit" => Some(app::QUIT),
         _ => None,
     });
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
@@ -42,5 +44,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     // `--tray` starts without a window (used at Windows start-up).
+    // Nothing to quit.
+    if command == Some(app::QUIT) {
+        return Ok(());
+    }
     app::run(command.is_some() || std::env::args().any(|a| a == "--tray"), command)
 }
