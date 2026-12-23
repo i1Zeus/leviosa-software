@@ -7,7 +7,7 @@ $env:CARGO_TARGET_DIR = Join-Path $PSScriptRoot 'target'
 cargo build --release --locked
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $env:LEVIOSA_EXE = Join-Path $env:CARGO_TARGET_DIR 'release\leviosa.exe'
-cargo build --release --manifest-path setup\Cargo.toml
+cargo build --release --locked --manifest-path setup\Cargo.toml
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 New-Item -ItemType Directory -Force dist | Out-Null
 Copy-Item $env:LEVIOSA_EXE 'dist\Leviosa-Software-portable.exe' -Force

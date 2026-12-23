@@ -22,7 +22,7 @@ It was made for the Fantech Leviosa, whose touch mute button can be unreliable o
 1. Download **Leviosa-Software-Setup.exe** from the [latest release](https://github.com/i1Zeus/leviosa-software/releases/latest).
 2. Run it. It installs for your account only and needs no administrator rights.
 
-The exe is not code-signed, so Windows SmartScreen may warn you. Choose **More info**, then **Run anyway**. You can check your download against `SHA256SUMS.txt` in the release.
+The exe is not code-signed, so Windows SmartScreen may warn you. Choose **More info**, then **Run anyway**. Releases are built by GitHub Actions from the tagged source. You can check a download with `gh attestation verify Leviosa-Software-Setup.exe --repo i1Zeus/leviosa-software`.
 
 Prefer not to install? Download **Leviosa-Software-portable.exe** and run it.
 
