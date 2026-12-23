@@ -11,11 +11,13 @@
     --text: #1b1b1b; --dim: #6e6b6a; --mica: rgba(243,240,241,.62); --pane: rgba(255,255,255,.9);
     --card: #fff; --line: rgba(0,0,0,.075); --hover: rgba(0,0,0,.045); --field: #fbfbfb; --chip: #fff;
     --accent: #c2410c; --on-accent: #fff; --live: #0f9d46; --muted: #d13438;
+    --danger: #c4314b; --on-danger: #fff;
   }
   .dark {
     --text: #fbfbfb; --dim: #b9b6b4; --mica: rgba(8,8,8,.94); --pane: rgba(44,43,43,.98);
     --card: #353434; --line: rgba(255,255,255,.085); --hover: rgba(255,255,255,.065); --field: #403f3f; --chip: #2e2d2d;
     --accent: #fb923c; --on-accent: #1b1b1b; --live: #34c46a; --muted: #ff6166;
+    --danger: #f07a8c; --on-danger: #1b1b1b;
   }
   [data-accent=blue] { --accent: #0f6cbd; } [data-accent=indigo] { --accent: #5b5fc7; } [data-accent=purple] { --accent: #8e4ec6; }
   [data-accent=pink] { --accent: #c9227a; } [data-accent=red] { --accent: #c62f35; } [data-accent=gold] { --accent: #a86b00; }
@@ -59,10 +61,11 @@
   .omni { justify-self: center; width: 280px; height: 28px; border-radius: 6px; background: var(--hover); display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dim); pointer-events: none; }
   #omni { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
-  .caption { justify-self: end; display: flex; align-self: stretch; }
-  .caption button { width: 46px; display: grid; place-items: center; }
-  .caption button:hover { background: var(--hover); }
-  .caption #close:hover { background: #c42b1c; color: #fff; }
+  /* Window buttons as in Arke: inset rounded squares, Close turning rose under the pointer. */
+  .caption { justify-self: end; display: flex; align-items: center; gap: 2px; margin-inline-end: 8px; }
+  .caption button { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); }
+  .caption button:hover { background: var(--hover); color: var(--text); }
+  .caption #close:hover, #mini #miniClose:hover { background: var(--danger); color: var(--on-danger); }
 
   .shell { flex: 1; display: flex; min-height: 0; }
   nav { width: 208px; flex-shrink: 0; display: flex; flex-direction: column; padding: 2px 8px 8px; }

@@ -13,13 +13,13 @@ It was made for the Fantech Leviosa, whose touch mute button can be unreliable o
 - **Your own shortcut:** any key or combination, as toggle, push to talk or hold to mute
 - **More shortcuts:** separate keys for mute, unmute, push to talk and volume, including mouse buttons, with a release delay
 - **Per-app profiles:** for example push to talk whenever a game is running
-- **Stream Deck and scripts:** run it with `--toggle`, `--mute` or `--unmute`
-- **You can see you're muted:** a muted-mic badge stays above other windows, with your choice of look, shape and color,, with a sound of your choice
+- **Stream Deck and scripts:** run it with `--toggle`, `--mute`, `--unmute` or `--quit`
+- **You can see you're muted:** a muted-mic badge stays above other windows, with your choice of look, shape and color, and a sound of your choice
 - **English and Arabic**, with a right-to-left layout
 - **Sound:** mic volume, lock it so games can't change it, pick input and output
 - **Test:** hear yourself, or record 5 seconds and play it back
-- **Updates itself when you ask:** it checks GitHub once a day, and installs a new version after verifying the download
-- **Stays muted:** unplugging the mic or waking the PC does not put you live
+- **Updates in one click:** it checks GitHub once a day and tells you about a new version; the installed app downloads it, verifies it and installs it when you say so
+- **Stays muted:** unplugging the mic, switching microphones or waking the PC does not put you live
 - **Stays out of the way:** lives next to the clock and can start with Windows
 - Light, dark and system themes; Mica, Mica Alt, Acrylic or solid window; your Windows accent color or one of seven others
 - A compact always-on-top window when you only need the button and the level
@@ -39,7 +39,7 @@ Prefer not to install? Download **Leviosa-Software-portable.exe** and run it.
 
 The default shortcut is **Ctrl + Alt + F12**. Change it under **Shortcut**.
 
-Settings are saved in `%APPDATA%\LeviosaSoftware`. When you open the window, the app asks GitHub whether there is a newer version; it sends nothing about you beyond what any web request does, and you can turn this off under **Settings**. It makes no other network requests of its own.
+Settings are saved in `%APPDATA%\LeviosaSoftware`. Once a day the app asks GitHub whether there is a newer version, and it downloads that version only when you choose to install it. These requests send nothing about you beyond what any web request does, and you can turn the daily check off under **Settings**. It makes no other network requests of its own.
 
 The app mutes the microphone in Windows. It cannot change the light on the microphone itself.
 

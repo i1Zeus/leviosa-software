@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1
+
+- Rounded minimise and close buttons
+
 ## 1.5.0
 
 - The mute state survives unplugging the mic, a change of microphone and sleep
