@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+
+- Mica, Mica Alt, Acrylic or solid window
+- Follow the Windows accent color
+- Compact always-on-top window
+- Popup when you press the shortcut
+- Move the red badge anywhere; choose its display, size and opacity
+- New tray icon, volume in its tooltip and more in its menu
+
 ## 1.2.0
 
 - Checks GitHub for a newer version and shows a download button (can be turned off under Settings)

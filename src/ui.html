@@ -19,6 +19,18 @@
   [data-accent=pink] { --accent: #c9227a; } [data-accent=red] { --accent: #c62f35; } [data-accent=gold] { --accent: #a86b00; }
   .dark[data-accent=blue] { --accent: #4ba6f0; } .dark[data-accent=indigo] { --accent: #8b8ff5; } .dark[data-accent=purple] { --accent: #bd84ee; }
   .dark[data-accent=pink] { --accent: #f062ab; } .dark[data-accent=red] { --accent: #f4696e; } .dark[data-accent=gold] { --accent: #e0a526; }
+  [data-accent=system] { --accent: var(--system-light, #0067c0); --on-accent: #fff; }
+  .dark[data-accent=system] { --accent: var(--system-dark, #60cdff); --on-accent: #000; }
+
+  /* How much of the window material shows through. */
+  [data-material=mica], [data-material=mica-alt] { --mica: transparent; --pane: rgba(255,255,255,.55); --card: rgba(255,255,255,.72); --chip: rgba(255,255,255,.7); }
+  .dark[data-material=mica], .dark[data-material=mica-alt] { --mica: transparent; --pane: rgba(58,58,58,.3); --card: rgba(255,255,255,.053); --chip: rgba(255,255,255,.07); }
+  [data-material=acrylic] { --mica: rgba(243,240,241,.45); --pane: rgba(255,255,255,.75); }
+  .dark[data-material=acrylic] { --mica: rgba(20,20,20,.55); --pane: rgba(44,43,43,.8); --chip: rgba(255,255,255,.08); }
+  [data-material=solid] { --mica: #f3f0f1; --pane: #fbfbfb; }
+  .dark[data-material=solid] { --mica: #1c1b1b; --pane: #2c2b2b; }
+  .dark select option { background: #353434; }
+  select option { background: #fff; }
 
   body { display: flex; flex-direction: column; color: var(--text); background: var(--mica);
          font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
@@ -92,7 +104,7 @@
   .switch:checked { background: var(--accent); border-color: var(--accent); }
   .switch:checked::after { background: var(--on-accent); transform: translateX(20px); }
   select { width: 290px; height: 32px; border-radius: 5px; border: 1px solid var(--line); background: var(--field); padding: 0 8px; box-shadow: 0 1px 1px rgba(0,0,0,.05); text-overflow: ellipsis; cursor: pointer; }
-  select option { background: var(--card); color: var(--text); }
+  select option { color: var(--text); }
   input[type=range] { appearance: none; width: 290px; height: 4px; border-radius: 4px; cursor: pointer; background: linear-gradient(90deg, var(--accent) var(--fill, 50%), var(--line) var(--fill, 50%)); }
   input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0,0,0,.25); }
   .button { height: 32px; padding: 0 16px; border-radius: 5px; border: 1px solid var(--line); background: var(--field); box-shadow: 0 1px 1px rgba(0,0,0,.06); white-space: nowrap; }
@@ -125,6 +137,17 @@
   .themes em { display: block; font-style: normal; font-size: 12px; padding: 4px; }
   .colors { display: flex; gap: 12px; margin-top: 10px; }
   .colors button { width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
+  .colors button[data-v=system] { background: conic-gradient(var(--system-light, #0067c0) 50%, var(--system-dark, #60cdff) 0); }
+  #mini { display: none; height: 100%; align-items: center; gap: 12px; padding: 0 8px 0 14px; }
+  #mini button#miniMute { width: 54px; height: 54px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--state); }
+  #miniMute svg.i { width: 26px; height: 26px; }
+  #mini .info { flex: 1; min-width: 0; }
+  #miniStatus { font-weight: 600; font-size: 16px; }
+  #mini .meter { margin-top: 8px; }
+  #miniLevel { height: 100%; width: 0; background: var(--state); }
+  #mini .tool { align-self: flex-start; margin-top: 8px; }
+  body.compact #mini { display: flex; }
+  body.compact header, body.compact .shell { display: none; }
   .colors button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
   #error { display: flex; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
   #error:empty { display: none; }
@@ -145,6 +168,13 @@
   <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v9M7 6.5a8 8 0 1 0 10 0"/></symbol>
   <symbol id="screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
 </svg>
+
+<div id="mini">
+  <button id="miniMute" aria-label="Mute or unmute"><svg class="i"><use href="#mic"/><path class="slash" d="M4 3.5l16 16.5" stroke-width="2.2"/></svg></button>
+  <div class="info"><div id="miniStatus"></div><div class="meter"><div id="miniLevel"></div></div></div>
+  <button class="tool" id="miniExpand" title="Full window" aria-label="Full window"><svg class="i" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-6 6M10 19H5v-5M5 19l6-6"/></svg></button>
+  <button class="tool" id="miniClose" title="Close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+</div>
 
 <header id="title">
   <div class="brand"><span class="logo"><svg class="i"><use href="#mic"/></svg></span>Leviosa Software</div>
@@ -181,6 +211,7 @@
       <div class="path">Leviosa <span>›</span> <b id="crumb">Microphone</b></div>
       <button class="tool" id="tMute" title="Mute or unmute" aria-label="Mute or unmute"><svg class="i"><use href="#mic"/></svg></button>
       <button class="tool" id="tListen" title="Hear yourself" aria-label="Hear yourself"><svg class="i"><use href="#ear"/></svg></button>
+      <button class="tool" id="tCompact" title="Compact window" aria-label="Compact window"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="7" height="5" rx="1"/></svg></button>
       <button class="tool" id="tTheme" title="Light or dark" aria-label="Light or dark"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
     </div>
 
@@ -224,9 +255,16 @@
           <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Red badge<small>Floats above everything while muted</small></div><input type="checkbox" class="switch" id="badge"></label>
           <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><div class="t">Badge position</div>
             <div class="chips" id="badgePosition">
-              <button data-v="top-left">Top left</button><button data-v="top">Top</button><button data-v="top-right">Top right</button><button data-v="bottom">Bottom</button>
+              <button data-v="top-left">Top left</button><button data-v="top">Top</button><button data-v="top-right">Top right</button><button data-v="bottom">Bottom</button><button data-v="custom">Custom</button>
             </div>
           </div>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg><div class="t">Put it anywhere<small id="moveHint"></small></div><button class="button" id="moveBadge">Move badge</button></div>
+          <div class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Display</div><select id="badgeMonitor" aria-label="Display for the badge"></select></div>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M4 7V5h12v2M10 5v14M14 13v-1h6v1M17 12v7"/></svg><div class="t">Size</div>
+            <div class="chips" id="badgeSize"><button data-v="small">Small</button><button data-v="medium">Medium</button><button data-v="large">Large</button></div>
+          </div>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4v16M16 5v14"/></svg><div class="t">Opacity</div><input type="range" id="badgeOpacity" min="30" max="100" aria-label="Badge opacity"></div>
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Popup on shortcut<small>A brief card saying muted or live</small></div><input type="checkbox" class="switch" id="popup"></label>
         </div>
         <h2>Sound and devices</h2>
         <div class="card">
@@ -254,12 +292,15 @@
               <button data-v="dark"><span style="background:linear-gradient(90deg,#161616 35%,#2b2b2d 35%)"></span><em>Dark</em></button>
               <button data-v="system"><span style="background:linear-gradient(90deg,#eee 50%,#222 50%)"></span><em>System</em></button>
             </div></div></div>
+          <div class="row"><div class="t">Window material<small id="materialNote"></small></div>
+            <div class="chips" id="material"><button data-v="mica">Mica</button><button data-v="mica-alt">Mica Alt</button><button data-v="acrylic">Acrylic</button><button data-v="solid">Solid</button></div></div>
           <div class="row"><div class="t">Accent color<small>Selection, focus and buttons</small>
             <div class="colors" id="accent">
               <button data-v="orange" style="--c:#c2410c" aria-label="Orange"></button><button data-v="blue" style="--c:#0f6cbd" aria-label="Blue"></button>
               <button data-v="indigo" style="--c:#5b5fc7" aria-label="Indigo"></button><button data-v="purple" style="--c:#8e4ec6" aria-label="Purple"></button>
               <button data-v="pink" style="--c:#c9227a" aria-label="Pink"></button><button data-v="red" style="--c:#c62f35" aria-label="Red"></button>
               <button data-v="gold" style="--c:#a86b00" aria-label="Gold"></button>
+              <button data-v="system" aria-label="Windows accent color" title="Windows accent color"></button>
             </div></div></div>
         </div>
         <h2>App</h2>
@@ -304,7 +345,13 @@
   $('quit').onclick = () => send('quit');
   $('get').onclick = () => send('openRelease');
   $('checkNow').onclick = () => checkUpdates();
-  $('orb').onclick = $('qMute').onclick = $('tMute').onclick = () => send('toggle');
+  $('orb').onclick = $('qMute').onclick = $('tMute').onclick = $('miniMute').onclick = () => send('toggle');
+  $('tCompact').onclick = () => send('compact', true);
+  $('miniExpand').onclick = () => send('compact', false);
+  $('miniClose').onclick = () => send('close');
+  $('mini').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('button')) send('drag'); });
+  $('moveBadge').onclick = () => send('moveBadge', !state?.movingBadge);
+  $('badgeMonitor').onchange = e => { e.target.blur(); send('badgeMonitor', e.target.value); };
   $('record').onclick = () => { $('record').blur(); send('record'); };
   $('test').onclick = $('qTest').onclick = () => { if (state?.test === 'idle') send('test'); };
   $('qListen').onclick = $('tListen').onclick = () => send('monitor', !state?.monitor);
@@ -312,12 +359,12 @@
   $('qBeep').onclick = () => send('sound', !state?.settings.sound);
   $('qLock').onclick = () => send('lockVolume', !state?.settings.lock_volume);
   $('tTheme').onclick = () => send('theme', document.documentElement.classList.contains('dark') ? 'light' : 'dark');
-  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray', 'checkUpdates'])
+  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray', 'checkUpdates', 'popup'])
     $(id).onchange = e => send(id, e.target.checked);
   for (const id of ['input', 'output']) $(id).onchange = e => { e.target.blur(); send(id, e.target.value); };
-  for (const id of ['mode', 'badgePosition', 'theme', 'accent'])
+  for (const id of ['mode', 'badgePosition', 'theme', 'accent', 'badgeSize', 'material'])
     $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (b) send(id, b.dataset.v); };
-  for (const id of ['volume', 'monitorVolume']) {
+  for (const id of ['volume', 'monitorVolume', 'badgeOpacity']) {
     const r = $(id);
     r.addEventListener('pointerdown', () => dragging = id);
     r.oninput = () => { fill(r); if (id === 'volume') $('volumeText').textContent = r.value + '%'; send(id, +r.value); };
@@ -341,10 +388,23 @@
     const set = s.settings;
     document.documentElement.dataset.theme = set.theme;
     document.documentElement.dataset.accent = set.accent;
+    document.documentElement.dataset.material = s.material;
+    if (s.accent) {
+      document.documentElement.style.setProperty('--system-light', s.accent.light);
+      document.documentElement.style.setProperty('--system-dark', s.accent.dark);
+    }
+    document.body.classList.toggle('compact', set.compact);
+    $('materialNote').textContent = s.material === set.material ? 'What shows behind the window' : 'This Windows version cannot show that one';
+    $('moveBadge').textContent = s.movingBadge ? 'Done' : 'Move badge';
+    $('moveHint').textContent = s.movingBadge ? 'Drag the red badge, then press Done' : 'Drag it to any spot on any display';
+    range('badgeOpacity', set.badge_opacity);
+    if (document.activeElement !== $('badgeMonitor'))
+      $('badgeMonitor').replaceChildren(...s.displays.map((n, i) => new Option(n, i, i === set.badge_monitor, i === set.badge_monitor)));
     paintTheme();
     document.body.classList.toggle('muted', s.muted === true);
     const status = !s.mic ? 'No microphone' : s.muted ? 'Muted' : 'Live';
     $('status').textContent = status;
+    $('miniStatus').textContent = status;
     $('name').textContent = s.mic ? s.mic.name : 'Plug in a microphone';
     $('omni').textContent = s.mic ? `${s.mic.name.replace(/^.*?\((.*)\)$/, '$1')} · ${status}` : status;
     $('fState').textContent = status;
@@ -354,12 +414,12 @@
     range('monitorVolume', set.monitor_volume);
     if (s.devices) { devices($('input'), s.devices.inputs); devices($('output'), s.devices.outputs); }
     for (const [id, v] of [['badge', set.badge], ['sound', set.sound], ['muteAll', set.mute_all], ['monitor', s.monitor],
-      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray], ['checkUpdates', set.check_updates]])
+      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray], ['checkUpdates', set.check_updates], ['popup', set.popup]])
       $(id).checked = v;
     for (const [id, v] of [['qMute', s.muted === true], ['qListen', s.monitor], ['qTest', s.test !== 'idle'],
       ['qBadge', set.badge], ['qBeep', set.sound], ['qLock', set.lock_volume], ['tMute', s.muted === true], ['tListen', s.monitor]])
       $(id).classList.toggle('on', v);
-    for (const [id, v] of [['mode', set.mode], ['badgePosition', set.badge_position], ['theme', set.theme], ['accent', set.accent]])
+    for (const [id, v] of [['mode', set.mode], ['badgePosition', set.badge_position], ['theme', set.theme], ['accent', set.accent], ['badgeSize', set.badge_size], ['material', set.material]])
       for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === v);
     $('keysShown').replaceChildren(...caps(s.recording ? ['Press your keys… (Esc cancels)'] : s.keys));
     $('modeHint').textContent = {
@@ -400,7 +460,7 @@
   function meter(peak) {
     const target = peak > 0 ? Math.max(0, 1 + 20 * Math.log10(peak) / 60) : 0;
     shown = Math.max(target, shown - 0.07);
-    $('level').style.width = Math.min(shown, 1) * 100 + '%';
+    $('level').style.width = $('miniLevel').style.width = Math.min(shown, 1) * 100 + '%';
   }
 
   paintTheme();

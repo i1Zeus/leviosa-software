@@ -1,5 +1,6 @@
 //! The event loop: mute state, shortcut, tray and the window (which exists only while open).
-use crate::badge::{Badge, SHOW_REQUESTED};
+use crate::look::{apply_material, system_accent, system_dark, tray_pixels};
+use crate::overlay::{Overlay, SHOW_REQUESTED, display_names};
 use crate::settings::{Settings, folder};
 use crate::shortcut::{Recorded, Shortcut, record};
 use crate::stream::{Control, Engine, IDLE, PLAYING, RECORDING};
@@ -15,7 +16,7 @@ use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy, EventLoopWindowTarget};
 use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
 use tao::window::{Theme, Window, WindowBuilder};
-use tray_icon::menu::{Menu, MenuEvent, MenuItem};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use windows::Win32::Media::Audio::{eCapture, eRender};
 use windows::Win32::System::Diagnostics::Debug::Beep;
@@ -24,6 +25,8 @@ use wry::{WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows};
 const PAGE: &str = include_str!("ui.html");
 const RUN_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_NAME: &str = "LeviosaSoftware";
+const FULL: LogicalSize<f64> = LogicalSize::new(940.0, 640.0);
+const COMPACT: LogicalSize<f64> = LogicalSize::new(320.0, 92.0);
 
 enum Signal {
     Ui(String),
@@ -58,15 +61,15 @@ fn window_theme(name: &str) -> Option<Theme> {
     }
 }
 
-fn dot(color: [u8; 3]) -> tray_icon::Icon {
-    let mut rgba = Vec::with_capacity(32 * 32 * 4);
-    for y in 0..32i32 {
-        for x in 0..32i32 {
-            let inside = (x - 16).pow(2) + (y - 16).pow(2) <= 196;
-            rgba.extend_from_slice(&[color[0], color[1], color[2], if inside { 255 } else { 0 }]);
-        }
-    }
-    tray_icon::Icon::from_rgba(rgba, 32, 32).expect("icon buffer is 32x32 RGBA")
+fn tray_icon(color: [u8; 3], crossed: bool) -> tray_icon::Icon {
+    tray_icon::Icon::from_rgba(tray_pixels(color, crossed), 32, 32).expect("icon buffer is 32x32 RGBA")
+}
+
+/// Tray menu entries that show a tick.
+struct Ticks {
+    badge: CheckMenuItem,
+    popup: CheckMenuItem,
+    compact: CheckMenuItem,
 }
 
 struct App {
@@ -78,7 +81,16 @@ struct App {
     web: WebContext,
     ready: bool,
     tray: Option<TrayIcon>,
-    badge: Option<Badge>,
+    overlay: Option<Overlay>,
+    ticks_menu: Ticks,
+    /// The material Windows actually accepted.
+    material: &'static str,
+    /// Whether that material was drawn dark.
+    dark: bool,
+    accent: Option<(String, String)>,
+    displays: Vec<String>,
+    moving_badge: bool,
+    tooltip: String,
     hotkeys: Option<GlobalHotKeyManager>,
     mic: Option<audio::Endpoint>,
     muted: Option<bool>,
@@ -153,19 +165,83 @@ impl App {
         }
     }
 
-    fn show_state(&self) {
+    fn show_state(&mut self) {
         let muted = self.muted == Some(true);
-        if let Some(badge) = &self.badge {
-            badge.show(muted && self.settings.badge, &self.settings.badge_position);
+        if let Some(overlay) = &self.overlay {
+            overlay.show_badge(muted, &self.settings);
         }
+        self.ticks_menu.badge.set_checked(self.settings.badge);
+        self.ticks_menu.popup.set_checked(self.settings.popup);
+        self.ticks_menu.compact.set_checked(self.settings.compact);
         if let Some(tray) = &self.tray {
-            let (color, tip) = match self.muted {
-                Some(true) => ([255, 69, 58], "Leviosa Software: MUTED"),
-                Some(false) => ([48, 209, 88], "Leviosa Software: live"),
-                None => ([140, 140, 140], "Leviosa Software: no microphone"),
+            let color = match self.muted {
+                Some(true) => [224, 49, 49],
+                Some(false) => [22, 150, 70],
+                None => [120, 120, 120],
             };
-            let _ = tray.set_icon(Some(dot(color)));
-            let _ = tray.set_tooltip(Some(tip));
+            let _ = tray.set_icon(Some(tray_icon(color, muted)));
+        }
+        self.tooltip.clear();
+        self.show_tooltip();
+    }
+
+    fn show_tooltip(&mut self) {
+        let Some(tray) = &self.tray else { return };
+        let tip = match (self.muted, &self.mic) {
+            (Some(muted), Some(mic)) => {
+                let state = if muted { "MUTED" } else { "live" };
+                format!("Leviosa Software: {state}, volume {}%", mic.level().round())
+            }
+            _ => "Leviosa Software: no microphone".into(),
+        };
+        if tip != self.tooltip {
+            let _ = tray.set_tooltip(Some(&tip));
+            self.tooltip = tip;
+        }
+    }
+
+    /// The card that confirms a press of the shortcut or the tray entry.
+    fn popup(&self) {
+        if self.settings.popup
+            && let (Some(overlay), Some(muted)) = (&self.overlay, self.muted)
+        {
+            overlay.popup(muted, &self.settings);
+        }
+    }
+
+    fn move_badge(&mut self, moving: bool) {
+        let Some(overlay) = &self.overlay else { return };
+        if !moving && self.moving_badge {
+            (self.settings.badge_x, self.settings.badge_y) = overlay.badge_origin();
+            self.settings.badge_position = "custom".into();
+        }
+        self.moving_badge = moving;
+        overlay.set_movable(moving);
+        self.save();
+        self.show_state();
+    }
+
+    fn wants_dark(&self) -> bool {
+        window_theme(&self.settings.theme).map_or_else(system_dark, |t| t == Theme::Dark)
+    }
+
+    /// (Re)draws the material, which Windows tints light or dark on its own.
+    fn paint_material(&mut self) {
+        let dark = self.wants_dark();
+        if let Some((_, window)) = &self.view {
+            self.material = apply_material(window, &self.settings.material, dark);
+            self.dark = dark;
+        }
+    }
+
+    fn set_compact(&mut self, compact: bool) {
+        if compact {
+            self.move_badge(false);
+        }
+        self.option(|s| s.compact = compact);
+        if let Some((_, window)) = &self.view {
+            window.set_always_on_top(compact);
+            window.set_inner_size(if compact { COMPACT } else { FULL });
         }
     }
 
@@ -181,6 +257,8 @@ impl App {
                 .collect::<Vec<_>>()
         };
         self.devices = json!({"inputs": list(eCapture), "outputs": list(eRender)});
+        self.accent = system_accent();
+        self.displays = display_names();
     }
 
     fn open_window(&mut self, target: &EventLoopWindowTarget<Signal>) -> wry::Result<()> {
@@ -193,17 +271,20 @@ impl App {
         let icon = tao::window::Icon::from_resource(1, None).ok();
         let window = WindowBuilder::new()
             .with_title("Leviosa Software")
-            .with_inner_size(LogicalSize::new(940.0, 640.0))
+            .with_inner_size(if self.settings.compact { COMPACT } else { FULL })
+            .with_always_on_top(self.settings.compact)
             .with_theme(window_theme(&self.settings.theme))
             .with_resizable(false)
             .with_decorations(false)
             .with_transparent(true)
             .with_undecorated_shadow(true)
+            // No opaque surface of its own, so the material behind can show.
+            .with_no_redirection_bitmap(true)
             .with_window_icon(icon)
             .build(target)
             .expect("Windows could not create the window");
-        // Blurs the desktop behind the window. If Windows refuses, the page's own tint still reads well.
-        let _ = window_vibrancy::apply_acrylic(&window, None);
+        self.dark = self.wants_dark();
+        self.material = apply_material(&window, &self.settings.material, self.dark);
         let proxy = self.proxy.clone();
         let view = WebViewBuilder::new_with_web_context(&mut self.web)
             .with_transparent(true)
@@ -221,6 +302,7 @@ impl App {
     }
 
     fn close_window(&mut self) {
+        self.move_badge(false);
         // Dropping the webview gives its memory back while the app waits in the tray.
         self.view = None;
         self.ready = false;
@@ -318,11 +400,30 @@ impl App {
                 if let Some((_, window)) = &self.view {
                     window.set_theme(window_theme(&self.settings.theme));
                 }
+                self.paint_material();
             }
             "accent" => self.option(|s| s.accent = word),
+            "material" => {
+                self.option(|s| s.material = word);
+                self.paint_material();
+            }
+            "compact" => self.set_compact(flag),
+            "popup" => self.option(|s| s.popup = flag),
+            "moveBadge" => self.move_badge(flag),
+            "badgeSize" => self.option(|s| s.badge_size = word),
+            "badgeOpacity" => self.option(|s| s.badge_opacity = number),
+            "badgeMonitor" => self.option(|s| {
+                s.badge_monitor = word.parse().unwrap_or(0);
+                if s.badge_position == "custom" {
+                    s.badge_position = "top".into();
+                }
+            }),
             "sound" => self.option(|s| s.sound = flag),
             "badge" => self.option(|s| s.badge = flag),
-            "badgePosition" => self.option(|s| s.badge_position = word),
+            "badgePosition" => {
+                self.move_badge(false);
+                self.option(|s| s.badge_position = word);
+            }
             "muteAll" => self.option(|s| s.mute_all = flag),
             "lockVolume" => {
                 let level = self.mic.as_ref().map_or(100.0, audio::Endpoint::level);
@@ -399,6 +500,10 @@ impl App {
             "autostart": self.autostart,
             "version": env!("CARGO_PKG_VERSION"),
             "error": self.error,
+            "material": self.material,
+            "accent": self.accent.as_ref().map(|(light, dark)| json!({"light": light, "dark": dark})),
+            "displays": self.displays,
+            "movingBadge": self.moving_badge,
         })
     }
 
@@ -417,6 +522,10 @@ impl App {
         }
         if self.ticks.is_multiple_of(100) {
             self.scan();
+            // Windows may have switched between light and dark.
+            if self.view.is_some() && self.dark != self.wants_dark() {
+                self.paint_material();
+            }
         }
         if self.ticks.is_multiple_of(6) {
             self.sync();
@@ -427,11 +536,15 @@ impl App {
                 mic.set_level(self.settings.locked_level);
             }
         }
-        if self.muted == Some(true)
-            && let Some(badge) = &self.badge
-        {
-            let phase = (self.ticks % 54) as f32 / 54.0;
-            badge.fade((175.0 + 80.0 * (phase * std::f32::consts::TAU).cos()) as u8);
+        if let Some(overlay) = &self.overlay {
+            overlay.tick();
+            if self.muted == Some(true) {
+                let phase = (self.ticks % 54) as f32 / 54.0;
+                overlay.pulse(0.5 + 0.5 * (phase * std::f32::consts::TAU).cos(), self.settings.badge_opacity);
+            }
+        }
+        if self.ticks.is_multiple_of(30) {
+            self.show_tooltip();
         }
         if !self.ticks.is_multiple_of(3) {
             return;
@@ -473,14 +586,24 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
         }
     }));
 
+    let settings = Settings::load();
+    let ticks_menu = Ticks {
+        badge: CheckMenuItem::with_id("badge", "Red badge while muted", true, settings.badge, None),
+        popup: CheckMenuItem::with_id("popup", "Popup on shortcut", true, settings.popup, None),
+        compact: CheckMenuItem::with_id("compact", "Compact window", true, settings.compact, None),
+    };
     let menu = Menu::new();
     menu.append_items(&[
         &MenuItem::with_id("open", "Open Leviosa Software", true, None),
         &MenuItem::with_id("mute", "Mute / unmute", true, None),
+        &PredefinedMenuItem::separator(),
+        &ticks_menu.badge,
+        &ticks_menu.popup,
+        &ticks_menu.compact,
+        &PredefinedMenuItem::separator(),
         &MenuItem::with_id("quit", "Quit", true, None),
     ])?;
 
-    let settings = Settings::load();
     let mut app = App {
         shortcut: Shortcut::parse(&settings.shortcut).unwrap_or_default(),
         settings,
@@ -489,7 +612,14 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
         web: WebContext::new(Some(folder("LOCALAPPDATA"))),
         ready: false,
         tray: None,
-        badge: Badge::new(),
+        overlay: Overlay::new(),
+        ticks_menu,
+        material: "solid",
+        dark: false,
+        accent: None,
+        displays: Vec::new(),
+        moving_badge: false,
+        tooltip: String::new(),
         hotkeys: GlobalHotKeyManager::new().ok(),
         mic: None,
         muted: None,
@@ -522,7 +652,7 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
                     app.tray = TrayIconBuilder::new()
                         .with_menu(Box::new(menu))
                         .with_menu_on_left_click(false)
-                        .with_icon(dot([140, 140, 140]))
+                        .with_icon(tray_icon([120, 120, 120], false))
                         .build()
                         .ok();
                 }
@@ -534,11 +664,21 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
             Event::UserEvent(Signal::Hotkey) => {
                 if !app.hold_mode() && !app.recording {
                     app.toggle();
+                    app.popup();
                 }
             }
             Event::UserEvent(Signal::Menu(id)) => match id.as_str() {
                 "open" => open = true,
-                "mute" => app.toggle(),
+                "mute" => {
+                    app.toggle();
+                    app.popup();
+                }
+                "badge" => app.option(|s| s.badge = !s.badge),
+                "popup" => app.option(|s| s.popup = !s.popup),
+                "compact" => {
+                    app.set_compact(!app.settings.compact);
+                    open = app.settings.compact;
+                }
                 "quit" => app.quit = true,
                 _ => {}
             },
@@ -556,7 +696,8 @@ pub fn run(start_hidden: bool) -> Result<(), Box<dyn std::error::Error>> {
             app.tick();
             next = Instant::now() + Duration::from_millis(15);
             // Nothing to animate and no keys to watch: wake far less often.
-            if app.view.is_none() && app.muted != Some(true) && !app.hold_mode() {
+            let popup = app.overlay.as_ref().is_some_and(Overlay::popup_open);
+            if app.view.is_none() && app.muted != Some(true) && !app.hold_mode() && !popup {
                 next += Duration::from_millis(35);
             }
         }

@@ -16,7 +16,8 @@ It was made for the Fantech Leviosa, whose touch mute button can be unreliable o
 - **Test:** hear yourself, or record 5 seconds and play it back
 - **Tells you about updates:** a download button appears when a newer version is out
 - **Stays out of the way:** lives next to the clock and can start with Windows
-- Light, dark and system themes with seven accent colors
+- Light, dark and system themes; Mica, Mica Alt, Acrylic or solid window; your Windows accent color or one of seven others
+- A compact always-on-top window when you only need the button and the level
 
 ## Install
 

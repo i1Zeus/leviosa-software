@@ -2,7 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod app;
 mod audio;
-mod badge;
+mod look;
+mod overlay;
 mod settings;
 mod shortcut;
 mod stream;
@@ -22,7 +23,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
     let _instance = unsafe { CreateMutexW(None, false, w!("LeviosaSoftwareSingleInstance")) }?;
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        badge::ask_running_copy_to_show();
+        overlay::ask_running_copy_to_show();
         return Ok(());
     }
     // `--tray` starts without a window (used at Windows start-up).

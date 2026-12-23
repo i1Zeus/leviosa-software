@@ -10,8 +10,18 @@ pub struct Settings {
     pub mode: String,
     pub sound: bool,
     pub badge: bool,
-    /// "top-left", "top", "top-right" or "bottom"
+    /// "top-left", "top", "top-right", "bottom" or "custom" (where it was dragged to)
     pub badge_position: String,
+    pub badge_x: i32,
+    pub badge_y: i32,
+    /// "small", "medium" or "large"
+    pub badge_size: String,
+    /// 30 to 100
+    pub badge_opacity: f32,
+    /// 0 is the main display
+    pub badge_monitor: u32,
+    /// A brief card after a shortcut press
+    pub popup: bool,
     pub mute_all: bool,
     pub lock_volume: bool,
     pub locked_level: f32,
@@ -21,7 +31,12 @@ pub struct Settings {
     pub monitor_volume: f32,
     /// "system", "light" or "dark"
     pub theme: String,
+    /// "system" or a name from the page's palette
     pub accent: String,
+    /// "mica", "mica-alt", "acrylic" or "solid"
+    pub material: String,
+    /// The small always-on-top window
+    pub compact: bool,
     pub check_updates: bool,
 }
 
@@ -33,6 +48,12 @@ impl Default for Settings {
             sound: true,
             badge: true,
             badge_position: "top".into(),
+            badge_x: 0,
+            badge_y: 0,
+            badge_size: "medium".into(),
+            badge_opacity: 100.0,
+            badge_monitor: 0,
+            popup: true,
             mute_all: false,
             lock_volume: false,
             locked_level: 100.0,
@@ -40,7 +61,9 @@ impl Default for Settings {
             keep_in_tray: true,
             monitor_volume: 100.0,
             theme: "system".into(),
-            accent: "orange".into(),
+            accent: "system".into(),
+            material: "mica".into(),
+            compact: false,
             check_updates: true,
         }
     }
