@@ -1,0 +1,61 @@
+# Leviosa Software
+
+A small Windows app that does one thing: control your microphone. Written in Rust.
+
+It was made for the Fantech Leviosa, whose touch mute button can be unreliable on some PCs, so muting happens in Windows instead. It works with any other microphone too: if no Leviosa is plugged in, it controls your default one.
+
+![Leviosa Software in light mode](docs/light.png)
+
+![Leviosa Software in dark mode](docs/dark.png)
+
+## Features
+
+- **Your own shortcut:** any key or combination, as toggle, push to talk or hold to mute
+- **You can see you're muted:** a red badge stays above other windows, with an optional beep
+- **Sound:** mic volume, lock it so games can't change it, pick input and output
+- **Test:** hear yourself, or record 5 seconds and play it back
+- **Stays out of the way:** lives next to the clock and can start with Windows
+- Light, dark and system themes with seven accent colors
+
+## Install
+
+1. Download **Leviosa-Software-Setup.exe** from the [latest release](https://github.com/i1Zeus/leviosa-software/releases/latest).
+2. Run it. It installs for your account only and needs no administrator rights.
+
+The exe is not code-signed, so Windows SmartScreen may warn you. Choose **More info**, then **Run anyway**. You can check your download against `SHA256SUMS.txt` in the release.
+
+Prefer not to install? Download **Leviosa-Software-portable.exe** and run it.
+
+**Requirements:** Windows 10 or 11, 64-bit, with the [WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (already part of Windows 11).
+
+## Use
+
+The default shortcut is **Ctrl + Alt + F12**. Change it under **Shortcut**.
+
+Settings are saved in `%APPDATA%\LeviosaSoftware`. The app makes no network requests of its own.
+
+The app mutes the microphone in Windows. It cannot change the light on the microphone itself.
+
+## Uninstall
+
+Windows **Settings > Apps > Installed apps > Leviosa Software > Uninstall**.
+
+## Build from source
+
+With [Rust](https://rustup.rs) (MSVC toolchain) installed:
+
+```powershell
+.\build.ps1
+```
+
+The setup and portable exe files end up in `dist`.
+
+## Credits
+
+The look is inspired by the [Arke](https://github.com/Koimsurai/Arke) file manager. No Arke code or assets are used.
+
+This is an independent project, not affiliated with or endorsed by Fantech.
+
+## License
+
+[MIT](LICENSE)

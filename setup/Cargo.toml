@@ -1,0 +1,25 @@
+[package]
+name = "leviosa-setup"
+version = "1.1.0"
+edition = "2024"
+description = "Leviosa Software Setup"
+
+[workspace]
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+lto = true
+strip = true
+codegen-units = 1
+panic = "abort"

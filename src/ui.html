@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en" data-theme="system" data-accent="orange">
+<meta charset="utf-8">
+<title>Leviosa Software</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: transparent; }
+  :root {
+    --text: #1b1b1b; --dim: #6e6b6a; --mica: rgba(243,240,241,.62); --pane: rgba(255,255,255,.9);
+    --card: #fff; --line: rgba(0,0,0,.075); --hover: rgba(0,0,0,.045); --field: #fbfbfb; --chip: #fff;
+    --accent: #c2410c; --on-accent: #fff; --live: #0f9d46; --muted: #d13438;
+  }
+  .dark {
+    --text: #fbfbfb; --dim: #b9b6b4; --mica: rgba(8,8,8,.94); --pane: rgba(44,43,43,.98);
+    --card: #353434; --line: rgba(255,255,255,.085); --hover: rgba(255,255,255,.065); --field: #403f3f; --chip: #2e2d2d;
+    --accent: #fb923c; --on-accent: #1b1b1b; --live: #34c46a; --muted: #ff6166;
+  }
+  [data-accent=blue] { --accent: #0f6cbd; } [data-accent=indigo] { --accent: #5b5fc7; } [data-accent=purple] { --accent: #8e4ec6; }
+  [data-accent=pink] { --accent: #c9227a; } [data-accent=red] { --accent: #c62f35; } [data-accent=gold] { --accent: #a86b00; }
+  .dark[data-accent=blue] { --accent: #4ba6f0; } .dark[data-accent=indigo] { --accent: #8b8ff5; } .dark[data-accent=purple] { --accent: #bd84ee; }
+  .dark[data-accent=pink] { --accent: #f062ab; } .dark[data-accent=red] { --accent: #f4696e; } .dark[data-accent=gold] { --accent: #e0a526; }
+
+  body { display: flex; flex-direction: column; color: var(--text); background: var(--mica);
+         font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 0; background: none; cursor: pointer; }
+  svg.i { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* dark needs brighter icons, and edges drawn by light rather than shadow */
+  .dark .tile svg.i, .dark .item svg.i { color: color-mix(in srgb, var(--c, currentColor) 62%, #fff); }
+  .dark .tile { color: var(--dim); } .dark .tile.on, .dark .tile:hover { color: var(--text); }
+  .dark .item.on, .dark .tile.on { background: var(--chip); border-color: transparent; box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 1px 3px rgba(0,0,0,.35); }
+  .dark .pane { border-color: rgba(0,0,0,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+  .dark .card { box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .dark select, .dark .button:not(.accent), .dark kbd, .dark .chips button:not(.on) { border-color: rgba(255,255,255,.1); }
+  .dark .button:hover { filter: brightness(1.12); }
+  .dark { color-scheme: dark; }
+
+  /* title bar */
+  header { height: 44px; flex-shrink: 0; display: grid; grid-template-columns: 208px 1fr 208px; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 9px; padding-left: 14px; font-weight: 600; pointer-events: none; }
+  .logo { width: 18px; height: 18px; border-radius: 5px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+  .logo svg.i { width: 12px; height: 12px; stroke-width: 2; }
+  .omni { justify-self: center; width: 280px; height: 28px; border-radius: 6px; background: var(--hover); display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--dim); pointer-events: none; }
+  #omni { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--state); }
+  .caption { justify-self: end; display: flex; align-self: stretch; }
+  .caption button { width: 46px; display: grid; place-items: center; }
+  .caption button:hover { background: var(--hover); }
+  .caption #close:hover { background: #c42b1c; color: #fff; }
+
+  .shell { flex: 1; display: flex; min-height: 0; }
+  nav { width: 208px; flex-shrink: 0; display: flex; flex-direction: column; padding: 2px 8px 8px; }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; text-align: left; border: 1px solid transparent; }
+  .item:hover { background: var(--hover); }
+  .item.on { background: var(--chip); border-color: var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .head { display: flex; align-items: center; gap: 10px; padding: 6px 10px; font-weight: 600; }
+  nav hr { border: 0; border-top: 1px solid var(--line); margin: 7px 6px; }
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 0 5px; border-radius: 6px; font-size: 11px; color: var(--dim); }
+  .tile:hover { background: var(--hover); }
+  .tile svg.i { width: 19px; height: 19px; color: var(--c); }
+  .tile.on { background: var(--chip); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .spacer { flex: 1; }
+
+  /* content pane */
+  .pane { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--pane); border-radius: 8px 0 0 0; border: 1px solid var(--line); border-right: 0; border-bottom: 0; }
+  .bar { height: 42px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-bottom: 1px solid var(--line); }
+  .path { flex: 1; height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 10px; border-radius: 6px; background: var(--hover); color: var(--dim); }
+  .path b { color: var(--text); font-weight: 600; }
+  .tool { width: 30px; height: 28px; border-radius: 5px; display: grid; place-items: center; }
+  .tool:hover { background: var(--hover); }
+  .tool.on { background: var(--hover); color: var(--accent); }
+  main { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+  main::-webkit-scrollbar { width: 10px; } main::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+  footer { height: 28px; flex-shrink: 0; display: flex; align-items: center; gap: 16px; padding: 0 14px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11.5px; }
+  .page { display: none; } .page.on { display: block; }
+  h2 { font-size: 13px; font-weight: 600; margin: 2px 2px 8px; }
+  h2:not(:first-child) { margin-top: 18px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  .row { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 10px 16px 10px 14px; position: relative; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row > svg.i { width: 18px; height: 18px; color: var(--dim); }
+  .row .t { flex: 1; min-width: 0; }
+  .row small { display: block; color: var(--dim); font-size: 12px; }
+  .row:has(.switch:checked)::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+
+  .switch { appearance: none; width: 40px; height: 20px; flex-shrink: 0; border-radius: 20px; border: 1px solid var(--dim); position: relative; cursor: pointer; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--dim); transition: transform .15s; }
+  .switch:checked { background: var(--accent); border-color: var(--accent); }
+  .switch:checked::after { background: var(--on-accent); transform: translateX(20px); }
+  select { width: 290px; height: 32px; border-radius: 5px; border: 1px solid var(--line); background: var(--field); padding: 0 8px; box-shadow: 0 1px 1px rgba(0,0,0,.05); text-overflow: ellipsis; cursor: pointer; }
+  select option { background: var(--card); color: var(--text); }
+  input[type=range] { appearance: none; width: 290px; height: 4px; border-radius: 4px; cursor: pointer; background: linear-gradient(90deg, var(--accent) var(--fill, 50%), var(--line) var(--fill, 50%)); }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 4px solid var(--card); box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgba(0,0,0,.25); }
+  .button { height: 32px; padding: 0 16px; border-radius: 5px; border: 1px solid var(--line); background: var(--field); box-shadow: 0 1px 1px rgba(0,0,0,.06); white-space: nowrap; }
+  .button:hover { filter: brightness(.97); }
+  .button.accent { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+  .button:disabled { opacity: .55; cursor: default; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button { height: 28px; padding: 0 13px; border-radius: 14px; border: 1px solid var(--line); background: var(--field); }
+  .chips button.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  kbd { display: inline-block; min-width: 30px; text-align: center; margin-left: 5px; padding: 3px 10px; border-radius: 5px; border: 1px solid var(--line); border-bottom-width: 3px; background: var(--field); font: 600 12px "Segoe UI", sans-serif; }
+
+  .hero { display: flex; align-items: center; gap: 20px; padding: 20px; }
+  #orb { width: 92px; height: 92px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--state); box-shadow: 0 0 0 7px color-mix(in srgb, var(--state) 18%, transparent); }
+  #orb:active { transform: scale(.96); }
+  #orb svg.i { width: 40px; height: 40px; }
+  #status { font: 600 26px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  #name { color: var(--dim); }
+  .meter { height: 6px; margin-top: 12px; border-radius: 6px; background: var(--line); overflow: hidden; }
+  #level { height: 100%; width: 0; background: var(--state); }
+  body { --state: var(--live); }
+  body.muted { --state: var(--muted); }
+  body.muted #orb { animation: ring 1.6s ease-in-out infinite; }
+  @keyframes ring { 50% { box-shadow: 0 0 0 13px color-mix(in srgb, var(--state) 6%, transparent); } }
+  body:not(.muted) .slash { display: none; }
+
+  .themes { display: flex; gap: 10px; margin-top: 10px; }
+  .themes button { width: 84px; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; background: var(--field); }
+  .themes button.on { border: 2px solid var(--accent); }
+  .themes span { display: block; height: 46px; border-bottom: 1px solid var(--line); }
+  .themes em { display: block; font-style: normal; font-size: 12px; padding: 4px; }
+  .colors { display: flex; gap: 12px; margin-top: 10px; }
+  .colors button { width: 28px; height: 28px; border-radius: 50%; background: var(--c); }
+  .colors button.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
+  #error { display: flex; gap: 10px; margin-bottom: 12px; padding: 10px 14px; border-radius: 6px; border: 1px solid var(--line); background: color-mix(in srgb, var(--muted) 12%, var(--card)); }
+  #error:empty { display: none; }
+</style>
+<body>
+<svg style="display:none">
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+  <symbol id="keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/></symbol>
+  <symbol id="ear" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.5l6 3.5-6 3.5z"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="vol" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M12 3v9M7 6.5a8 8 0 1 0 10 0"/></symbol>
+  <symbol id="screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+</svg>
+
+<header id="title">
+  <div class="brand"><span class="logo"><svg class="i"><use href="#mic"/></svg></span>Leviosa Software</div>
+  <div class="omni"><span class="dot"></span><span id="omni">Starting…</span></div>
+  <div class="caption">
+    <button id="min" aria-label="Minimise"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+    <button id="close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+  </div>
+</header>
+
+<div class="shell">
+  <nav>
+    <button class="item on" data-page="home"><svg class="i" style="color:var(--accent)"><use href="#mic"/></svg>Microphone</button>
+    <hr>
+    <div class="head">Quick actions</div>
+    <div class="quick">
+      <button class="tile" id="qMute" style="--c:#d13438"><svg class="i"><use href="#mic"/></svg>Mute</button>
+      <button class="tile" id="qListen" style="--c:#0f9d46"><svg class="i"><use href="#ear"/></svg>Listen</button>
+      <button class="tile" id="qTest" style="--c:#2b7fd9"><svg class="i"><use href="#play"/></svg>Test</button>
+      <button class="tile" id="qBadge" style="--c:#8e4ec6"><svg class="i"><use href="#screen"/></svg>Badge</button>
+      <button class="tile" id="qBeep" style="--c:#0c9488"><svg class="i"><use href="#bell"/></svg>Beep</button>
+      <button class="tile" id="qLock" style="--c:#d97706"><svg class="i"><use href="#lock"/></svg>Lock</button>
+    </div>
+    <hr>
+    <button class="item" data-page="shortcut"><svg class="i"><use href="#keys"/></svg>Shortcut</button>
+    <button class="item" data-page="muted"><svg class="i"><use href="#bell"/></svg>When muted</button>
+    <button class="item" data-page="listen"><svg class="i"><use href="#ear"/></svg>Listen and test</button>
+    <div class="spacer"></div>
+    <button class="item" data-page="settings"><svg class="i"><use href="#gear"/></svg>Settings</button>
+  </nav>
+
+  <div class="pane">
+    <div class="bar">
+      <div class="path">Leviosa <span>›</span> <b id="crumb">Microphone</b></div>
+      <button class="tool" id="tMute" title="Mute or unmute" aria-label="Mute or unmute"><svg class="i"><use href="#mic"/></svg></button>
+      <button class="tool" id="tListen" title="Hear yourself" aria-label="Hear yourself"><svg class="i"><use href="#ear"/></svg></button>
+      <button class="tool" id="tTheme" title="Light or dark" aria-label="Light or dark"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg></button>
+    </div>
+
+    <main>
+      <div id="error" role="alert"></div>
+
+      <div class="page on" id="home">
+        <div class="card hero">
+          <button id="orb" aria-label="Mute or unmute"><svg class="i"><use href="#mic"/><path class="slash" d="M4 3.5l16 16.5" stroke-width="2.2"/></svg></button>
+          <div style="flex:1;min-width:0">
+            <div id="status">Starting…</div>
+            <div id="name"></div>
+            <div class="meter"><div id="level"></div></div>
+          </div>
+        </div>
+        <h2>Sound</h2>
+        <div class="card">
+          <div class="row"><svg class="i"><use href="#vol"/></svg><div class="t">Mic volume<small id="volumeText"></small></div><input type="range" id="volume" min="0" max="100" aria-label="Mic volume"></div>
+          <div class="row"><svg class="i"><use href="#mic"/></svg><div class="t">Microphone</div><select id="input" aria-label="Microphone"></select></div>
+          <div class="row"><svg class="i"><use href="#ear"/></svg><div class="t">Output</div><select id="output" aria-label="Speakers or headphones"></select></div>
+          <label class="row"><svg class="i"><use href="#lock"/></svg><div class="t">Lock mic volume<small>Stops games and apps from changing it</small></div><input type="checkbox" class="switch" id="lockVolume"></label>
+        </div>
+      </div>
+
+      <div class="page" id="shortcut">
+        <h2>Shortcut</h2>
+        <div class="card">
+          <div class="row"><svg class="i"><use href="#keys"/></svg><div class="t">Keys<small>Any key or combination</small></div><div id="keysShown"></div><button class="button" id="record">Change</button></div>
+          <div class="row"><svg class="i"><use href="#mic"/></svg><div class="t">How it works<small id="modeHint"></small></div>
+            <div class="chips" id="mode">
+              <button data-v="toggle">Toggle</button><button data-v="talk">Push to talk</button><button data-v="mute">Hold to mute</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="page" id="muted">
+        <h2>On screen</h2>
+        <div class="card">
+          <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Red badge<small>Floats above everything while muted</small></div><input type="checkbox" class="switch" id="badge"></label>
+          <div class="row"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><div class="t">Badge position</div>
+            <div class="chips" id="badgePosition">
+              <button data-v="top-left">Top left</button><button data-v="top">Top</button><button data-v="top-right">Top right</button><button data-v="bottom">Bottom</button>
+            </div>
+          </div>
+        </div>
+        <h2>Sound and devices</h2>
+        <div class="card">
+          <label class="row"><svg class="i"><use href="#bell"/></svg><div class="t">Beep<small>Low for muted, high for live</small></div><input type="checkbox" class="switch" id="sound"></label>
+          <label class="row"><svg class="i"><use href="#mic"/></svg><div class="t">Mute every microphone<small>Including the webcam's</small></div><input type="checkbox" class="switch" id="muteAll"></label>
+          <label class="row"><svg class="i"><use href="#lock"/></svg><div class="t">Start muted<small>Muted each time the app starts</small></div><input type="checkbox" class="switch" id="startMuted"></label>
+        </div>
+      </div>
+
+      <div class="page" id="listen">
+        <h2>Listen and test</h2>
+        <div class="card">
+          <label class="row"><svg class="i"><use href="#ear"/></svg><div class="t">Hear yourself<small>Use headphones, or it will howl</small></div><input type="checkbox" class="switch" id="monitor"></label>
+          <div class="row"><svg class="i"><use href="#vol"/></svg><div class="t">Loudness of your own voice</div><input type="range" id="monitorVolume" min="0" max="100" aria-label="Loudness of your own voice"></div>
+          <div class="row"><svg class="i"><use href="#play"/></svg><div class="t">Mic test<small>Records 5 seconds, then plays it back</small></div><button class="button accent" id="test">Start test</button></div>
+        </div>
+      </div>
+
+      <div class="page" id="settings">
+        <h2>Theme and color</h2>
+        <div class="card">
+          <div class="row"><div class="t">Theme
+            <div class="themes" id="theme">
+              <button data-v="light"><span style="background:linear-gradient(90deg,#eee 35%,#fff 35%)"></span><em>Light</em></button>
+              <button data-v="dark"><span style="background:linear-gradient(90deg,#161616 35%,#2b2b2d 35%)"></span><em>Dark</em></button>
+              <button data-v="system"><span style="background:linear-gradient(90deg,#eee 50%,#222 50%)"></span><em>System</em></button>
+            </div></div></div>
+          <div class="row"><div class="t">Accent color<small>Selection, focus and buttons</small>
+            <div class="colors" id="accent">
+              <button data-v="orange" style="--c:#c2410c" aria-label="Orange"></button><button data-v="blue" style="--c:#0f6cbd" aria-label="Blue"></button>
+              <button data-v="indigo" style="--c:#5b5fc7" aria-label="Indigo"></button><button data-v="purple" style="--c:#8e4ec6" aria-label="Purple"></button>
+              <button data-v="pink" style="--c:#c9227a" aria-label="Pink"></button><button data-v="red" style="--c:#c62f35" aria-label="Red"></button>
+              <button data-v="gold" style="--c:#a86b00" aria-label="Gold"></button>
+            </div></div></div>
+        </div>
+        <h2>App</h2>
+        <div class="card">
+          <label class="row"><svg class="i"><use href="#power"/></svg><div class="t">Start with Windows<small>Waits quietly next to the clock</small></div><input type="checkbox" class="switch" id="autostart"></label>
+          <label class="row"><svg class="i"><use href="#screen"/></svg><div class="t">Close keeps it running<small>The shortcut keeps working</small></div><input type="checkbox" class="switch" id="keepInTray"></label>
+          <div class="row"><svg class="i"><use href="#gear"/></svg><div class="t">Leviosa Software 1.1<small>The mic's own light is run by the mic, so mute is shown on screen instead.</small></div><button class="button" id="quit">Quit</button></div>
+        </div>
+      </div>
+    </main>
+
+    <footer><span id="fState"></span><span id="fKeys"></span><span id="fVolume"></span></footer>
+  </div>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const send = (cmd, value) => window.ipc.postMessage(JSON.stringify({ cmd, value }));
+  const fill = r => r.style.setProperty('--fill', r.value + '%');
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  let dragging = null, shown = 0, state = null;
+
+  function paintTheme() {
+    const t = document.documentElement.dataset.theme;
+    document.documentElement.classList.toggle('dark', t === 'dark' || (t === 'system' && dark.matches));
+  }
+  dark.addEventListener('change', paintTheme);
+
+  function open(page) {
+    for (const p of document.querySelectorAll('.page')) p.classList.toggle('on', p.id === page);
+    for (const b of document.querySelectorAll('.item')) b.classList.toggle('on', b.dataset.page === page);
+    $('crumb').textContent = document.querySelector(`.item[data-page=${page}]`).textContent.trim();
+    document.querySelector('main').scrollTop = 0;
+  }
+  for (const b of document.querySelectorAll('.item')) b.onclick = () => open(b.dataset.page);
+
+  $('title').addEventListener('mousedown', e => { if (e.button === 0 && !e.target.closest('button')) send('drag'); });
+  $('close').onclick = () => send('close');
+  $('min').onclick = () => send('minimize');
+  $('quit').onclick = () => send('quit');
+  $('orb').onclick = $('qMute').onclick = $('tMute').onclick = () => send('toggle');
+  $('record').onclick = () => { $('record').blur(); send('record'); };
+  $('test').onclick = $('qTest').onclick = () => { if (state?.test === 'idle') send('test'); };
+  $('qListen').onclick = $('tListen').onclick = () => send('monitor', !state?.monitor);
+  $('qBadge').onclick = () => send('badge', !state?.settings.badge);
+  $('qBeep').onclick = () => send('sound', !state?.settings.sound);
+  $('qLock').onclick = () => send('lockVolume', !state?.settings.lock_volume);
+  $('tTheme').onclick = () => send('theme', document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+  for (const id of ['badge', 'sound', 'muteAll', 'monitor', 'lockVolume', 'startMuted', 'autostart', 'keepInTray'])
+    $(id).onchange = e => send(id, e.target.checked);
+  for (const id of ['input', 'output']) $(id).onchange = e => { e.target.blur(); send(id, e.target.value); };
+  for (const id of ['mode', 'badgePosition', 'theme', 'accent'])
+    $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (b) send(id, b.dataset.v); };
+  for (const id of ['volume', 'monitorVolume']) {
+    const r = $(id);
+    r.addEventListener('pointerdown', () => dragging = id);
+    r.oninput = () => { fill(r); if (id === 'volume') $('volumeText').textContent = r.value + '%'; send(id, +r.value); };
+  }
+  addEventListener('pointerup', () => dragging = null);
+  addEventListener('contextmenu', e => e.preventDefault());
+
+  function devices(select, list) {
+    if (document.activeElement === select) return;
+    select.replaceChildren(...list.map(d => new Option(d.name, d.id, d.on, d.on)));
+  }
+  function range(id, value) {
+    if (dragging === id) return;
+    $(id).value = value; fill($(id));
+    if (id === 'volume') $('volumeText').textContent = Math.round(value) + '%';
+  }
+  const caps = keys => keys.map(k => { const c = document.createElement('kbd'); c.textContent = k; return c; });
+
+  function update(s) {
+    state = s;
+    const set = s.settings;
+    document.documentElement.dataset.theme = set.theme;
+    document.documentElement.dataset.accent = set.accent;
+    paintTheme();
+    document.body.classList.toggle('muted', s.muted === true);
+    const status = !s.mic ? 'No microphone' : s.muted ? 'Muted' : 'Live';
+    $('status').textContent = status;
+    $('name').textContent = s.mic ? s.mic.name : 'Plug in a microphone';
+    $('omni').textContent = s.mic ? `${s.mic.name.replace(/^.*?\((.*)\)$/, '$1')} · ${status}` : status;
+    $('fState').textContent = status;
+    $('fKeys').textContent = `${s.keys.join(' + ')} ${{ toggle: 'toggles', talk: 'to talk', mute: 'mutes while held' }[set.mode]}`;
+    $('fVolume').textContent = s.mic ? `Volume ${s.mic.volume}%` : '';
+    if (s.mic) range('volume', s.mic.volume);
+    range('monitorVolume', set.monitor_volume);
+    if (s.devices) { devices($('input'), s.devices.inputs); devices($('output'), s.devices.outputs); }
+    for (const [id, v] of [['badge', set.badge], ['sound', set.sound], ['muteAll', set.mute_all], ['monitor', s.monitor],
+      ['lockVolume', set.lock_volume], ['startMuted', set.start_muted], ['autostart', s.autostart], ['keepInTray', set.keep_in_tray]])
+      $(id).checked = v;
+    for (const [id, v] of [['qMute', s.muted === true], ['qListen', s.monitor], ['qTest', s.test !== 'idle'],
+      ['qBadge', set.badge], ['qBeep', set.sound], ['qLock', set.lock_volume], ['tMute', s.muted === true], ['tListen', s.monitor]])
+      $(id).classList.toggle('on', v);
+    for (const [id, v] of [['mode', set.mode], ['badgePosition', set.badge_position], ['theme', set.theme], ['accent', set.accent]])
+      for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === v);
+    $('keysShown').replaceChildren(...caps(s.recording ? ['Press your keys… (Esc cancels)'] : s.keys));
+    $('modeHint').textContent = {
+      toggle: 'One press mutes, the next unmutes',
+      talk: 'Muted until you hold the keys',
+      mute: 'Muted only while you hold the keys',
+    }[set.mode];
+    $('test').disabled = s.test !== 'idle';
+    $('test').textContent = { idle: 'Start test', recording: 'Speak now…', playing: 'Playing back…' }[s.test];
+    $('error').textContent = s.error;
+  }
+
+  // Level bar: jumps up at once, falls back smoothly. Scale is -60 dB to 0 dB.
+  function meter(peak) {
+    const target = peak > 0 ? Math.max(0, 1 + 20 * Math.log10(peak) / 60) : 0;
+    shown = Math.max(target, shown - 0.07);
+    $('level').style.width = Math.min(shown, 1) * 100 + '%';
+  }
+
+  paintTheme();
+  send('ready');
+</script>
+</body>
+</html>
