@@ -1,5 +1,7 @@
 # Leviosa Software
 
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/leviosa-software/)
+
 A small Windows app that does one thing: control your microphone. Written in Rust.
 
 It was made for the Fantech Leviosa, whose touch mute button can be unreliable on some PCs, so muting happens in Windows instead. It works with any other microphone too: if no Leviosa is plugged in, it controls your default one.
